@@ -1,0 +1,114 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build DeepChat.ipa
+    # The app targets iOS 14.0. Prefer Xcode 16.x (the image's 16.4
+    # default can still build a 14.0 deployment target). Xcode 26.x
+    # officially lists only iOS 15+ deployment targets and is a fallback.
+    # Xcode 27+ is not used because it no longer accepts the 14.0 target.
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Select Xcode 16.x (iOS 14 compatible)
+        run: |
+          set -euo pipefail
+          XCODE_APP=$(python3 - <<'PY'
+          import glob
+          import os
+          import re
+
+          def pick(major):
+              candidates = []
+              for path in glob.glob("/Applications/Xcode_%d*.app" % major):
+                  name = os.path.basename(path)
+                  if re.fullmatch(r"Xcode_%d(?:\.\d+)*\.app" % major, name):
+                      version = [int(part) for part in re.findall(r"\d+", name)]
+                      candidates.append((version, path))
+              candidates.sort()
+              return candidates[-1][1] if candidates else ""
+
+          app = pick(16)
+          if not app:
+              app = pick(26)
+          print(app)
+          PY
+          )
+          if [ -z "$XCODE_APP" ]; then
+            echo "::error::No Xcode 16.x (or fallback 26.x) found."
+            echo "::error::Use a runner image that provides Xcode 16.4, or build locally with Xcode 16.x."
+            /usr/bin/xcodebuild -version || true
+            exit 1
+          fi
+          echo "Using $XCODE_APP"
+          case "$(basename "$XCODE_APP")" in
+            Xcode_16*) ;;
+            *) echo "::warning::No Xcode 16.x found; falling back to Xcode 26.x. Xcode 26 officially supports only iOS 15+ deployment targets, so verify the build log for the iOS 14.0 target." ;;
+          esac
+          export DEVELOPER_DIR="$XCODE_APP/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Regenerate Xcode project
+        run: node tools/gen-xcodeproj.mjs
+
+      - name: Show project
+        run: xcodebuild -project DeepChat.xcodeproj -list
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project DeepChat.xcodeproj \
+            -scheme DeepChat \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/DeepChat.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Build finished without producing $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          rm -f DeepChat.ipa
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/DeepChat.ipa" Payload)
+          ls -lh DeepChat.ipa
+          unzip -l DeepChat.ipa | sed -n '1,20p'
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeepChat-ipa
+          path: DeepChat.ipa
+          if-no-files-found: error
+          retention-days: 30
