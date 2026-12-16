@@ -1,0 +1,441 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 55;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		16D3A47F00DB9AA5B8814676 /* DeepChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F3557E49CD020DDD4C2DF3 /* DeepChatApp.swift */; };
+		298CDA9F8D2CE499DB51356B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D0F4EAB62ECB2D2DACB56F /* Models.swift */; };
+		B4E6EF391D2322D5BC74CEE8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2FD791E3725D07A649F1AE3C /* Assets.xcassets */; };
+		8E3F1831D569C7402910435D /* ConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54377DFCF7C423DA836115FA /* ConversationStore.swift */; };
+		73F1786B5C7E284A80D7AD3B /* DeepSeekClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC2412BDF6857162A916C0B0 /* DeepSeekClient.swift */; };
+		D78D2B861555A1602D49A3F5 /* APIKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 008594E896B5275C206837B2 /* APIKeyStore.swift */; };
+		68BA63EF2D126D4CCECFFB21 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C48683353E4F30D97EF1701 /* AppSettings.swift */; };
+		89090E4C34C4DCADA4696378 /* ChatController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5488FCA3A7BFB0FB468C40F /* ChatController.swift */; };
+		64F5C96907B74BFE7176780A /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8981D9489DC6DDC9A45AD99 /* Formatters.swift */; };
+		95E6A11C87BAEB573EDC0B0B /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A065CC4FF344938D38EA63A /* KeychainStore.swift */; };
+		3EAAFA81C941B03619A36F30 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928047AE650BFFD1767772FF /* Theme.swift */; };
+		3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA33912F9F3D4828C66B66FC /* Composer.swift */; };
+		BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059448C9689C7DC61BB86086 /* MarkdownView.swift */; };
+		506E2AB6B01F1E4A28DECC15 /* MessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A31627348D05579779397E /* MessageRow.swift */; };
+		D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62A1F6276768D0F54F047DA4 /* SmallViews.swift */; };
+		B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CF9EF7082278DF174FFF6E /* ChatView.swift */; };
+		FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */; };
+		110EBFB5DE53052A2EDAC57B /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1832397BB8783A14089FEF42 /* OnboardingView.swift */; };
+		4F5C4778AC73BEEDCD066BD6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D90CACD5A503F0DA5EBF98 /* RootView.swift */; };
+		1A9B0FAB386DB310E9A15678 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA42F55D9CF739D492EBE602 /* SettingsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D3F3557E49CD020DDD4C2DF3 /* DeepChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepChatApp.swift; sourceTree = "<group>"; };
+		43D0F4EAB62ECB2D2DACB56F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		2FD791E3725D07A649F1AE3C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DEF33D44F3A1A87A444B64FE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		54377DFCF7C423DA836115FA /* ConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationStore.swift; sourceTree = "<group>"; };
+		DC2412BDF6857162A916C0B0 /* DeepSeekClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepSeekClient.swift; sourceTree = "<group>"; };
+		008594E896B5275C206837B2 /* APIKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIKeyStore.swift; sourceTree = "<group>"; };
+		7C48683353E4F30D97EF1701 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		F5488FCA3A7BFB0FB468C40F /* ChatController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatController.swift; sourceTree = "<group>"; };
+		C8981D9489DC6DDC9A45AD99 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
+		1A065CC4FF344938D38EA63A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		928047AE650BFFD1767772FF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		DA33912F9F3D4828C66B66FC /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
+		059448C9689C7DC61BB86086 /* MarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownView.swift; sourceTree = "<group>"; };
+		B6A31627348D05579779397E /* MessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageRow.swift; sourceTree = "<group>"; };
+		62A1F6276768D0F54F047DA4 /* SmallViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallViews.swift; sourceTree = "<group>"; };
+		83CF9EF7082278DF174FFF6E /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationListView.swift; sourceTree = "<group>"; };
+		1832397BB8783A14089FEF42 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		85D90CACD5A503F0DA5EBF98 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		EA42F55D9CF739D492EBE602 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		88E621BE28A62CE1E2F6BDA2 /* DeepChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeepChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		424153ED3CD079DB4DB459AF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		BE8FA2D0C91C7059E96E02B9 = {
+			isa = PBXGroup;
+			children = (
+				67AF28E2E2B249B29835EE51 /* DeepChat */,
+				2F3A6B1E78F896718625FF06 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		67AF28E2E2B249B29835EE51 /* DeepChat */ = {
+			isa = PBXGroup;
+			children = (
+				9AF282F3DE8DA605C827269E,
+				C440BD160EE35A303B0090A4,
+				E204DBDE78574BB3FFE2FEBD,
+				F3C9C1944BD608F4493C45AD,
+				66E94307AC309D4CB4C78039,
+				E9CF2D66C8AEEFA21033714A,
+				FED87E35BDBD8B7C0B3B0E09,
+			);
+			path = DeepChat;
+			sourceTree = "<group>";
+		};
+		9AF282F3DE8DA605C827269E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D3F3557E49CD020DDD4C2DF3,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C440BD160EE35A303B0090A4 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				43D0F4EAB62ECB2D2DACB56F,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		E204DBDE78574BB3FFE2FEBD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				2FD791E3725D07A649F1AE3C,
+				DEF33D44F3A1A87A444B64FE,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		F3C9C1944BD608F4493C45AD /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				54377DFCF7C423DA836115FA,
+				DC2412BDF6857162A916C0B0,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		66E94307AC309D4CB4C78039 /* Stores */ = {
+			isa = PBXGroup;
+			children = (
+				008594E896B5275C206837B2,
+				7C48683353E4F30D97EF1701,
+				F5488FCA3A7BFB0FB468C40F,
+			);
+			path = Stores;
+			sourceTree = "<group>";
+		};
+		E9CF2D66C8AEEFA21033714A /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				C8981D9489DC6DDC9A45AD99,
+				1A065CC4FF344938D38EA63A,
+				928047AE650BFFD1767772FF,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		FED87E35BDBD8B7C0B3B0E09 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				23CFD6C9C9CD9F5502A3F3CD,
+				83CF9EF7082278DF174FFF6E,
+				FCDB568020AB39EF2EBE73D9,
+				1832397BB8783A14089FEF42,
+				85D90CACD5A503F0DA5EBF98,
+				EA42F55D9CF739D492EBE602,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		23CFD6C9C9CD9F5502A3F3CD /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				DA33912F9F3D4828C66B66FC,
+				059448C9689C7DC61BB86086,
+				B6A31627348D05579779397E,
+				62A1F6276768D0F54F047DA4,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		2F3A6B1E78F896718625FF06 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				88E621BE28A62CE1E2F6BDA2 /* DeepChat.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		68478CDB92B9DDF7DD690C3A /* DeepChat */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 354589B28580510B6EC24620 /* Build configuration list for PBXNativeTarget "DeepChat" */;
+			buildPhases = (
+				7A70D71C385290AF96BF1031 /* Sources */,
+				424153ED3CD079DB4DB459AF /* Frameworks */,
+				285BB1C1430063331E9F5DD0 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DeepChat;
+			productName = DeepChat;
+			productReference = 88E621BE28A62CE1E2F6BDA2 /* DeepChat.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EDB238CB07024B86FE47AF3A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					68478CDB92B9DDF7DD690C3A = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject "DeepChat" */;
+			compatibilityVersion = "Xcode 13.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = BE8FA2D0C91C7059E96E02B9;
+			productRefGroup = 2F3A6B1E78F896718625FF06 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				68478CDB92B9DDF7DD690C3A /* DeepChat */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		285BB1C1430063331E9F5DD0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B4E6EF391D2322D5BC74CEE8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7A70D71C385290AF96BF1031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				16D3A47F00DB9AA5B8814676 /* DeepChatApp.swift in Sources */,
+				298CDA9F8D2CE499DB51356B /* Models.swift in Sources */,
+				8E3F1831D569C7402910435D /* ConversationStore.swift in Sources */,
+				73F1786B5C7E284A80D7AD3B /* DeepSeekClient.swift in Sources */,
+				D78D2B861555A1602D49A3F5 /* APIKeyStore.swift in Sources */,
+				68BA63EF2D126D4CCECFFB21 /* AppSettings.swift in Sources */,
+				89090E4C34C4DCADA4696378 /* ChatController.swift in Sources */,
+				64F5C96907B74BFE7176780A /* Formatters.swift in Sources */,
+				95E6A11C87BAEB573EDC0B0B /* KeychainStore.swift in Sources */,
+				3EAAFA81C941B03619A36F30 /* Theme.swift in Sources */,
+				3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */,
+				BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */,
+				506E2AB6B01F1E4A28DECC15 /* MessageRow.swift in Sources */,
+				D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */,
+				B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */,
+				FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */,
+				110EBFB5DE53052A2EDAC57B /* OnboardingView.swift in Sources */,
+				4F5C4778AC73BEEDCD066BD6 /* RootView.swift in Sources */,
+				1A9B0FAB386DB310E9A15678 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4A43692AD8BCEEB8B727C85B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		C28449456A5A705A7479770B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4D8F6610AF6606489ED8DFBC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		3DDF142C91E4BE3A6BA5A69E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject "DeepChat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A43692AD8BCEEB8B727C85B /* Debug */,
+				C28449456A5A705A7479770B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		354589B28580510B6EC24620 /* Build configuration list for PBXNativeTarget "DeepChat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D8F6610AF6606489ED8DFBC /* Debug */,
+				3DDF142C91E4BE3A6BA5A69E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = EDB238CB07024B86FE47AF3A /* Project object */;
+}
