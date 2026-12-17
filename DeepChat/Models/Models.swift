@@ -237,12 +237,62 @@ struct ChatMessage: Identifiable, Codable, Equatable {
 
 // MARK: - Conversations
 
+/// Position of a message among its sibling versions.
+struct MessageVersionInfo: Equatable {
+    /// 1-based index of the currently selected version.
+    let index: Int
+    let total: Int
+
+    var canGoPrevious: Bool { index > 1 }
+    var canGoNext: Bool { index < total }
+    var displayText: String { "\(index)/\(total)" }
+}
+
+/// One message in a conversation tree. The selected root and the active child of
+/// each node form the visible linear conversation; other children are preserved
+/// as editable / regenerated versions.
+struct MessageNode: Codable, Equatable, Identifiable {
+    var message: ChatMessage
+    var parentID: UUID?
+    var childIDs: [UUID]
+    var activeChildID: UUID?
+
+    var id: UUID { message.id }
+
+    init(message: ChatMessage,
+         parentID: UUID? = nil,
+         childIDs: [UUID] = [],
+         activeChildID: UUID? = nil) {
+        self.message = message
+        self.parentID = parentID
+        self.childIDs = childIDs
+        self.activeChildID = activeChildID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case message
+        case parentID
+        case childIDs
+        case activeChildID
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decode(ChatMessage.self, forKey: .message)
+        parentID = try container.decodeIfPresent(UUID.self, forKey: .parentID)
+        childIDs = try container.decodeIfPresent([UUID].self, forKey: .childIDs) ?? []
+        activeChildID = try container.decodeIfPresent(UUID.self, forKey: .activeChildID)
+    }
+}
+
 struct Conversation: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
     var createdAt: Date
     var updatedAt: Date
-    var messages: [ChatMessage]
+    var nodes: [MessageNode]
+    var rootVersionIDs: [UUID]
+    var activeRootVersionID: UUID?
 
     init(id: UUID = UUID(),
          title: String = "新对话",
@@ -253,7 +303,9 @@ struct Conversation: Identifiable, Codable, Equatable {
         self.title = title
         self.createdAt = createdAt
         self.updatedAt = updatedAt
-        self.messages = messages
+        self.nodes = Conversation.makeLinearNodes(from: messages)
+        self.rootVersionIDs = messages.first.map { [$0.id] } ?? []
+        self.activeRootVersionID = messages.first?.id
     }
 
     static func fresh() -> Conversation {
@@ -265,6 +317,9 @@ struct Conversation: Identifiable, Codable, Equatable {
         case title
         case createdAt
         case updatedAt
+        case nodes
+        case rootVersionIDs
+        case activeRootVersionID
         case messages
     }
 
@@ -274,7 +329,67 @@ struct Conversation: Identifiable, Codable, Equatable {
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? "新对话"
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
-        messages = try container.decodeIfPresent([ChatMessage].self, forKey: .messages) ?? []
+
+        if let decodedNodes = try container.decodeIfPresent([MessageNode].self, forKey: .nodes) {
+            nodes = decodedNodes
+            rootVersionIDs = try container.decodeIfPresent([UUID].self, forKey: .rootVersionIDs) ?? []
+            activeRootVersionID = try container.decodeIfPresent(UUID.self, forKey: .activeRootVersionID)
+        } else {
+            // Migrate the v1.0 linear format (messages only) into a tree.
+            let legacyMessages = try container.decodeIfPresent([ChatMessage].self, forKey: .messages) ?? []
+            nodes = Conversation.makeLinearNodes(from: legacyMessages)
+            rootVersionIDs = legacyMessages.first.map { [$0.id] } ?? []
+            activeRootVersionID = legacyMessages.first?.id
+        }
+
+        if rootVersionIDs.isEmpty {
+            rootVersionIDs = nodes.filter { $0.parentID == nil }.map { $0.id }
+        }
+        if let active = activeRootVersionID, rootVersionIDs.contains(active) {
+            // Keep the saved active root.
+        } else {
+            activeRootVersionID = rootVersionIDs.last
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(nodes, forKey: .nodes)
+        try container.encode(rootVersionIDs, forKey: .rootVersionIDs)
+        try container.encodeIfPresent(activeRootVersionID, forKey: .activeRootVersionID)
+    }
+
+    private static func makeLinearNodes(from messages: [ChatMessage]) -> [MessageNode] {
+        var result: [MessageNode] = []
+        for (index, message) in messages.enumerated() {
+            let parentID = index > 0 ? messages[index - 1].id : nil
+            let nextID = index + 1 < messages.count ? messages[index + 1].id : nil
+            result.append(MessageNode(message: message,
+                                      parentID: parentID,
+                                      childIDs: nextID.map { [$0] } ?? [],
+                                      activeChildID: nextID))
+        }
+        return result
+    }
+
+    /// Messages on the currently selected root-to-leaf path.
+    var messages: [ChatMessage] {
+        var result: [ChatMessage] = []
+        var seen = Set<UUID>()
+        var nextID = activeRootVersionID ?? rootVersionIDs.last
+
+        while let id = nextID,
+              !seen.contains(id),
+              let node = nodes.first(where: { $0.id == id }) {
+            seen.insert(id)
+            result.append(node.message)
+            nextID = node.activeChildID
+        }
+        return result
     }
 
     var previewText: String {
@@ -293,6 +408,62 @@ struct Conversation: Identifiable, Codable, Equatable {
 
     var lastMessageDate: Date {
         messages.last?.createdAt ?? updatedAt
+    }
+
+    // MARK: Versions
+
+    func versionInfo(for messageID: UUID) -> MessageVersionInfo? {
+        guard let node = nodes.first(where: { $0.id == messageID }) else { return nil }
+        let siblings: [UUID]
+        if let parentID = node.parentID {
+            guard let parent = nodes.first(where: { $0.id == parentID }) else { return nil }
+            siblings = parent.childIDs
+        } else {
+            siblings = rootVersionIDs
+        }
+        guard let position = siblings.firstIndex(of: messageID) else { return nil }
+        return MessageVersionInfo(index: position + 1, total: siblings.count)
+    }
+
+    // MARK: Mutations
+
+    @discardableResult
+    mutating func addRootVersion(_ message: ChatMessage) -> UUID {
+        nodes.append(MessageNode(message: message, parentID: nil))
+        rootVersionIDs.append(message.id)
+        activeRootVersionID = message.id
+        return message.id
+    }
+
+    @discardableResult
+    mutating func addChild(message: ChatMessage, to parentID: UUID) -> UUID? {
+        guard let parentIndex = nodes.firstIndex(where: { $0.id == parentID }) else { return nil }
+        nodes.append(MessageNode(message: message, parentID: parentID))
+        nodes[parentIndex].childIDs.append(message.id)
+        nodes[parentIndex].activeChildID = message.id
+        return message.id
+    }
+
+    @discardableResult
+    mutating func selectVersion(of messageID: UUID, direction: Int) -> UUID? {
+        guard let node = nodes.first(where: { $0.id == messageID }) else { return nil }
+        if let parentID = node.parentID {
+            guard let parentIndex = nodes.firstIndex(where: { $0.id == parentID }) else { return nil }
+            let siblings = nodes[parentIndex].childIDs
+            guard let position = siblings.firstIndex(of: messageID) else { return nil }
+            let targetPosition = position + direction
+            guard siblings.indices.contains(targetPosition) else { return nil }
+            let targetID = siblings[targetPosition]
+            nodes[parentIndex].activeChildID = targetID
+            return targetID
+        } else {
+            guard let position = rootVersionIDs.firstIndex(of: messageID) else { return nil }
+            let targetPosition = position + direction
+            guard rootVersionIDs.indices.contains(targetPosition) else { return nil }
+            let targetID = rootVersionIDs[targetPosition]
+            activeRootVersionID = targetID
+            return targetID
+        }
     }
 }
 

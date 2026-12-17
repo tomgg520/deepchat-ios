@@ -446,10 +446,22 @@ final class DeepSeekClient: NSObject, URLSessionDataDelegate {
         for message in selected {
             switch message.role {
             case .user:
-                result.append([
-                    "role": "user",
-                    "content": message.content
-                ])
+                if let last = result.indices.last,
+                   (result[last]["role"] as? String) == "user" {
+                    // A failed/aborted assistant reply is filtered out above. When
+                    // the user continues after such a reply, the two neighbouring
+                    // user turns must be merged for DeepSeek's strict role
+                    // alternation (successive user messages are rejected).
+                    var payload = result[last]
+                    let existing = payload["content"] as? String ?? ""
+                    payload["content"] = existing + "\n\n" + message.content
+                    result[last] = payload
+                } else {
+                    result.append([
+                        "role": "user",
+                        "content": message.content
+                    ])
+                }
             case .assistant:
                 var payload: [String: Any] = [
                     "role": "assistant",

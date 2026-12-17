@@ -5,22 +5,39 @@ struct MessageRow: View {
     @Environment(\.colorScheme) private var scheme
 
     let message: ChatMessage
-    let canRetry: Bool
-    let onRetry: () -> Void
+    let versionInfo: MessageVersionInfo?
+    let isInteractionDisabled: Bool
+    let onEdit: () -> Void
+    let onRegenerate: () -> Void
+    let onShowUsage: () -> Void
+    let onPreviousVersion: () -> Void
+    let onNextVersion: () -> Void
 
     @State private var isReasoningExpanded: Bool
 
-    init(message: ChatMessage, canRetry: Bool, onRetry: @escaping () -> Void) {
+    init(message: ChatMessage,
+         versionInfo: MessageVersionInfo?,
+         isInteractionDisabled: Bool,
+         onEdit: @escaping () -> Void,
+         onRegenerate: @escaping () -> Void,
+         onShowUsage: @escaping () -> Void,
+         onPreviousVersion: @escaping () -> Void,
+         onNextVersion: @escaping () -> Void) {
         self.message = message
-        self.canRetry = canRetry
-        self.onRetry = onRetry
+        self.versionInfo = versionInfo
+        self.isInteractionDisabled = isInteractionDisabled
+        self.onEdit = onEdit
+        self.onRegenerate = onRegenerate
+        self.onShowUsage = onShowUsage
+        self.onPreviousVersion = onPreviousVersion
+        self.onNextVersion = onNextVersion
         _isReasoningExpanded = State(initialValue: message.isStreaming)
     }
 
     var body: some View {
         Group {
             if message.role == .user {
-                userBubble
+                userRow
             } else {
                 assistantRow
             }
@@ -34,23 +51,38 @@ struct MessageRow: View {
 
     // MARK: - User
 
-    private var userBubble: some View {
+    private var userRow: some View {
         HStack(alignment: .top, spacing: 8) {
             Spacer(minLength: 44)
-            Text(message.content)
-                .font(.system(size: 16))
-                .foregroundColor(.white)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Theme.bubbleGradient)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contextMenu {
-                    Button(action: copyContent) {
-                        Label("复制", systemImage: "doc.on.doc")
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(message.content)
+                    .font(.system(size: 16))
+                    .foregroundColor(.white)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Theme.bubbleGradient)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contextMenu {
+                        Button(action: copyContent) {
+                            Label("复制", systemImage: "doc.on.doc")
+                        }
                     }
+
+                HStack(spacing: 6) {
+                    if let info = versionInfo, info.total > 1 {
+                        VersionSwitcher(info: info,
+                                        isDisabled: isInteractionDisabled,
+                                        onPrevious: onPreviousVersion,
+                                        onNext: onNextVersion)
+                    }
+                    RowActionButton(icon: "pencil",
+                                    title: "修改",
+                                    isDisabled: isInteractionDisabled,
+                                    action: onEdit)
                 }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
@@ -106,10 +138,34 @@ struct MessageRow: View {
             }
 
             if !message.isStreaming {
+                assistantActions
                 footer
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var assistantActions: some View {
+        HStack(spacing: 6) {
+            if let info = versionInfo, info.total > 1 {
+                VersionSwitcher(info: info,
+                                isDisabled: isInteractionDisabled,
+                                onPrevious: onPreviousVersion,
+                                onNext: onNextVersion)
+            }
+
+            RowActionButton(icon: "arrow.clockwise",
+                            title: "重新生成",
+                            isDisabled: isInteractionDisabled,
+                            action: onRegenerate)
+
+            if let usage = message.usage, usage.totalOrComputed > 0 {
+                RowActionButton(icon: "chart.bar",
+                                title: "本轮用量",
+                                isDisabled: isInteractionDisabled,
+                                action: onShowUsage)
+            }
+        }
     }
 
     private var displayedReasoning: String {
@@ -170,29 +226,15 @@ struct MessageRow: View {
     }
 
     private func errorCard(_ error: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 7) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
-                    .foregroundColor(Theme.danger)
-                    .padding(.top, 2)
-                Text(error)
-                    .font(.system(size: 13.5))
-                    .foregroundColor(Theme.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if canRetry {
-                Button(action: {
-                    Haptics.light()
-                    onRetry()
-                }) {
-                    Label("重试", systemImage: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(Theme.accent)
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
+        HStack(alignment: .top, spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12))
+                .foregroundColor(Theme.danger)
+                .padding(.top, 2)
+            Text(error)
+                .font(.system(size: 13.5))
+                .foregroundColor(Theme.danger)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,34 +288,123 @@ struct MessageRow: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                Text(message.model.displayName)
-                if message.webSearch {
-                    Text("联网")
-                }
-                if message.thinking {
-                    Text("深度思考")
-                }
-                if let usage = message.usage, usage.totalOrComputed > 0 {
-                    Text("共 \(Format.tokens(usage.totalOrComputed)) tokens")
-                }
+        HStack(spacing: 8) {
+            Text(message.model.displayName)
+            if message.webSearch {
+                Text("联网")
             }
-            .font(.system(size: 11))
-            .foregroundColor(Theme.subtleText(scheme))
-
+            if message.thinking {
+                Text("深度思考")
+            }
             if let usage = message.usage, usage.totalOrComputed > 0 {
-                Text("输入 \(Format.tokens(usage.promptTokens)) · 输出 \(Format.tokens(usage.completionTokens)) · 缓存命中 \(Format.tokens(usage.cacheHitTokens)) · 思考 \(Format.tokens(usage.reasoningTokens))")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(Theme.subtleText(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
+                Text("共 \(Format.tokens(usage.totalOrComputed)) tokens")
             }
         }
+        .font(.system(size: 11))
+        .foregroundColor(Theme.subtleText(scheme))
     }
 
     private func copyContent() {
         guard !message.content.isEmpty else { return }
         UIPasteboard.general.string = message.content
         Haptics.light()
+    }
+}
+
+// MARK: - Row actions
+
+private struct RowActionButton: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let icon: String
+    let title: String
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: {
+            guard !isDisabled else { return }
+            Haptics.light()
+            action()
+        }) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11.5, weight: .medium))
+            }
+            .foregroundColor(Theme.subtleText(scheme).opacity(isDisabled ? 0.45 : 1))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Theme.surface(scheme))
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(Theme.border(scheme), lineWidth: 1)
+            )
+        }
+        .buttonStyle(PlainButtonStyle())
+        .disabled(isDisabled)
+    }
+}
+
+private struct VersionSwitcher: View {
+    @Environment(\.colorScheme) private var scheme
+
+    let info: MessageVersionInfo
+    let isDisabled: Bool
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+
+    private var previousDisabled: Bool {
+        isDisabled || !info.canGoPrevious
+    }
+
+    private var nextDisabled: Bool {
+        isDisabled || !info.canGoNext
+    }
+
+    var body: some View {
+        HStack(spacing: 1) {
+            Button(action: {
+                guard !previousDisabled else { return }
+                Haptics.light()
+                onPrevious()
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 10, weight: .semibold))
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PlainButtonStyle())
+            .disabled(previousDisabled)
+
+            Text(info.displayText)
+                .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                .frame(minWidth: 28)
+
+            Button(action: {
+                guard !nextDisabled else { return }
+                Haptics.light()
+                onNext()
+            }) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PlainButtonStyle())
+            .disabled(nextDisabled)
+        }
+        .foregroundColor(Theme.subtleText(scheme))
+        .padding(.horizontal, 3)
+        .background(Theme.surface(scheme))
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .stroke(Theme.border(scheme), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("消息版本 \(info.index)，共 \(info.total) 个"))
     }
 }

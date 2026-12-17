@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var apiKeys: APIKeyStore
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
         Group {
@@ -12,5 +13,6 @@ struct RootView: View {
             }
         }
         .accentColor(Theme.accent)
+        .preferredColorScheme(settings.appearance.colorScheme)
     }
 }

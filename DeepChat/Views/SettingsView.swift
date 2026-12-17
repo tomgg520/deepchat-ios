@@ -28,6 +28,7 @@ struct SettingsView: View {
                 keySection
                 balanceSection
                 defaultsSection
+                appearanceSection
                 dataSection
                 aboutSection
             }
@@ -342,6 +343,23 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Appearance
+
+    private var appearanceSection: some View {
+        Section(
+            header: Text("外观"),
+            footer: Text("选择「跟随系统」时，会自动跟随 iOS 的浅色或深色模式。")
+        ) {
+            Picker("外观", selection: $settings.appearance) {
+                ForEach(AppAppearance.allCases) { appearance in
+                    Text(appearance.title).tag(appearance)
+                }
+            }
+            .pickerStyle(SegmentedPickerStyle())
+            .padding(.vertical, 4)
+        }
+    }
+
     // MARK: - Data
 
     private var dataSection: some View {
@@ -372,7 +390,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section(header: Text("关于")) {
             VStack(alignment: .leading, spacing: 10) {
-                InfoRow(label: "版本", value: "1.0.0")
+                InfoRow(label: "版本", value: "1.1.0")
                 InfoRow(label: "模型", value: "4.1 Flash / 4 Pro")
                 InfoRow(label: "系统要求", value: "iOS 14.0 及以上")
                 Text("DeepChat 直接连接 DeepSeek 官方 API。对话与 API Key 只保存在本机；联网由 DeepSeek 服务端工具完成，并在回答中标注来源。")

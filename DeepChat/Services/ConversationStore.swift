@@ -62,11 +62,27 @@ final class ConversationStore {
                 continue
             }
             var conversation = loaded
-            conversation.messages = conversation.messages.map { message in
-                var cleaned = message
+            var needsSave = false
+            for index in conversation.nodes.indices {
+                var cleaned = conversation.nodes[index].message
+                let wasStreaming = cleaned.isStreaming
+                let hadStatus = cleaned.status != nil
                 cleaned.isStreaming = false
                 cleaned.status = nil
-                return cleaned
+                if wasStreaming || hadStatus { needsSave = true }
+
+                // A reply that was still streaming when the app quit can never
+                // continue; make it visibly resumable with the refresh action.
+                if wasStreaming && cleaned.finishReason == nil {
+                    cleaned.finishReason = "aborted"
+                    if cleaned.errorMessage == nil {
+                        cleaned.errorMessage = "上次生成已中断，可点击「重新生成」继续。"
+                    }
+                }
+                conversation.nodes[index].message = cleaned
+            }
+            if needsSave {
+                save(conversation)
             }
             result.append(conversation)
         }

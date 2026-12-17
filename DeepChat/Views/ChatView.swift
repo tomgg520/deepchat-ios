@@ -1,10 +1,23 @@
 import SwiftUI
 
-private enum ChatSheet: String, Identifiable {
+private enum ChatSheet: Identifiable {
     case settings
     case conversations
+    case edit(messageID: UUID, originalText: String)
+    case usage(ChatMessage)
 
-    var id: String { rawValue }
+    var id: String {
+        switch self {
+        case .settings:
+            return "settings"
+        case .conversations:
+            return "conversations"
+        case .edit(let messageID, _):
+            return "edit-\(messageID.uuidString)"
+        case .usage(let message):
+            return "usage-\(message.id.uuidString)"
+        }
+    }
 }
 
 struct ChatView: View {
@@ -55,16 +68,8 @@ struct ChatView: View {
         }
         .accentColor(Theme.accent)
         .sheet(item: $activeSheet) { sheet in
-            switch sheet {
-            case .settings:
-                SettingsView()
-                    .environmentObject(apiKeys)
-                    .environmentObject(settings)
-                    .environmentObject(store)
-            case .conversations:
-                ConversationListView()
-                    .environmentObject(store)
-            }
+            sheetView(for: sheet)
+                .preferredColorScheme(settings.appearance.colorScheme)
         }
         .alert(isPresented: alertBinding) {
             Alert(
@@ -160,6 +165,28 @@ struct ChatView: View {
         .padding(.bottom, 8)
     }
 
+    // MARK: - Sheets
+
+    @ViewBuilder
+    private func sheetView(for sheet: ChatSheet) -> some View {
+        switch sheet {
+        case .settings:
+            SettingsView()
+                .environmentObject(apiKeys)
+                .environmentObject(settings)
+                .environmentObject(store)
+        case .conversations:
+            ConversationListView()
+                .environmentObject(store)
+        case .edit(let messageID, let originalText):
+            EditMessageView(initialText: originalText) { newText in
+                submitEdit(messageID: messageID, text: newText)
+            }
+        case .usage(let message):
+            UsageDetailView(message: message)
+        }
+    }
+
     // MARK: - Messages
 
     private var messageArea: some View {
@@ -169,8 +196,23 @@ struct ChatView: View {
                     ForEach(store.current.messages) { message in
                         MessageRow(
                             message: message,
-                            canRetry: canRetry(message),
-                            onRetry: { store.retry(apiKey: apiKeys.apiKey) }
+                            versionInfo: store.versionInfo(for: message.id),
+                            isInteractionDisabled: store.isStreaming,
+                            onEdit: {
+                                activeSheet = .edit(messageID: message.id, originalText: message.content)
+                            },
+                            onRegenerate: {
+                                regenerate(message)
+                            },
+                            onShowUsage: {
+                                activeSheet = .usage(message)
+                            },
+                            onPreviousVersion: {
+                                _ = store.selectVersion(of: message.id, direction: -1)
+                            },
+                            onNextVersion: {
+                                _ = store.selectVersion(of: message.id, direction: 1)
+                            }
                         )
                         .id(message.id)
                     }
@@ -184,8 +226,12 @@ struct ChatView: View {
                 .padding(.bottom, 8)
             }
             .onAppear { scrollToBottom(proxy) }
-            .onChange(of: store.scrollTick) { _ in scrollToBottom(proxy) }
-            .onChange(of: store.current.id) { _ in scrollToBottom(proxy) }
+            .onChange(of: store.scrollTick) { _ in
+                handleScrollTick(proxy)
+            }
+            .onChange(of: store.current.id) { _ in
+                scrollToBottom(proxy)
+            }
         }
     }
 
@@ -223,6 +269,11 @@ struct ChatView: View {
                         title: "切换模型",
                         detail: "点击顶部模型名称，在 4.1 Flash 与 4 Pro 之间切换。"
                     )
+                    SuggestionRow(
+                        icon: "arrow.clockwise",
+                        title: "修改与重新生成",
+                        detail: "点击自己消息下方的「修改」修订提问，点击回复下方的「重新生成」获得另一个答案，左右箭头可切换不同版本。"
+                    )
                 }
                 .padding(.top, 4)
             }
@@ -239,11 +290,8 @@ struct ChatView: View {
         let text = input.trimmed
         guard !text.isEmpty, !store.isStreaming else { return }
 
-        let key = apiKeys.apiKey.trimmed
-        guard !key.isEmpty else {
-            store.alertMessage = "请先在设置中填写 DeepSeek API Key"
-            return
-        }
+        let key = currentKey()
+        guard !key.isEmpty else { return }
 
         input = ""
         store.send(
@@ -255,13 +303,60 @@ struct ChatView: View {
         )
     }
 
+    private func submitEdit(messageID: UUID, text: String) {
+        guard !store.isStreaming else { return }
+        let key = currentKey()
+        guard !key.isEmpty else { return }
+
+        store.editUserMessage(
+            messageID: messageID,
+            text: text,
+            model: settings.model,
+            webSearch: settings.webSearchEnabled,
+            thinking: settings.thinkingEnabled,
+            apiKey: key
+        )
+    }
+
+    private func regenerate(_ message: ChatMessage) {
+        guard !store.isStreaming else { return }
+        let key = currentKey()
+        guard !key.isEmpty else { return }
+
+        store.regenerate(
+            messageID: message.id,
+            model: settings.model,
+            webSearch: settings.webSearchEnabled,
+            thinking: settings.thinkingEnabled,
+            apiKey: key
+        )
+    }
+
+    private func currentKey() -> String {
+        let key = apiKeys.apiKey.trimmed
+        if key.isEmpty {
+            store.alertMessage = "请先在设置中填写 DeepSeek API Key"
+        }
+        return key
+    }
+
     private func stop() {
         store.stop()
     }
 
-    private func canRetry(_ message: ChatMessage) -> Bool {
-        guard !store.isStreaming, let last = store.current.messages.last else { return false }
-        return last.id == message.id && message.role == .assistant && message.errorMessage != nil
+    private func handleScrollTick(_ proxy: ScrollViewProxy) {
+        let target = store.scrollTargetID
+        if store.scrollTargetID != nil {
+            store.scrollTargetID = nil
+        }
+
+        DispatchQueue.main.async {
+            if let target = target {
+                proxy.scrollTo(target, anchor: .center)
+            } else {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+        }
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {

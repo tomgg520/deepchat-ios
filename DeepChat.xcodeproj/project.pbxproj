@@ -17,6 +17,7 @@
 		89090E4C34C4DCADA4696378 /* ChatController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5488FCA3A7BFB0FB468C40F /* ChatController.swift */; };
 		64F5C96907B74BFE7176780A /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8981D9489DC6DDC9A45AD99 /* Formatters.swift */; };
 		95E6A11C87BAEB573EDC0B0B /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A065CC4FF344938D38EA63A /* KeychainStore.swift */; };
+		E23C9F5583C2A623B02E46B4 /* Pricing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B824461B84744A217188892E /* Pricing.swift */; };
 		3EAAFA81C941B03619A36F30 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 928047AE650BFFD1767772FF /* Theme.swift */; };
 		3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA33912F9F3D4828C66B66FC /* Composer.swift */; };
 		BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059448C9689C7DC61BB86086 /* MarkdownView.swift */; };
@@ -24,9 +25,11 @@
 		D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62A1F6276768D0F54F047DA4 /* SmallViews.swift */; };
 		B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CF9EF7082278DF174FFF6E /* ChatView.swift */; };
 		FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */; };
+		D0A33D7F6F36C88635A161D0 /* EditMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C13077BD87F3C8EC977B4764 /* EditMessageView.swift */; };
 		110EBFB5DE53052A2EDAC57B /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1832397BB8783A14089FEF42 /* OnboardingView.swift */; };
 		4F5C4778AC73BEEDCD066BD6 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85D90CACD5A503F0DA5EBF98 /* RootView.swift */; };
 		1A9B0FAB386DB310E9A15678 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA42F55D9CF739D492EBE602 /* SettingsView.swift */; };
+		D7F5B4DD601B4D7D35A45193 /* UsageDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D58D64FC36F9275E3EF385 /* UsageDetailView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +44,7 @@
 		F5488FCA3A7BFB0FB468C40F /* ChatController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatController.swift; sourceTree = "<group>"; };
 		C8981D9489DC6DDC9A45AD99 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		1A065CC4FF344938D38EA63A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		B824461B84744A217188892E /* Pricing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pricing.swift; sourceTree = "<group>"; };
 		928047AE650BFFD1767772FF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DA33912F9F3D4828C66B66FC /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
 		059448C9689C7DC61BB86086 /* MarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownView.swift; sourceTree = "<group>"; };
@@ -48,9 +52,11 @@
 		62A1F6276768D0F54F047DA4 /* SmallViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallViews.swift; sourceTree = "<group>"; };
 		83CF9EF7082278DF174FFF6E /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationListView.swift; sourceTree = "<group>"; };
+		C13077BD87F3C8EC977B4764 /* EditMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditMessageView.swift; sourceTree = "<group>"; };
 		1832397BB8783A14089FEF42 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		85D90CACD5A503F0DA5EBF98 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		EA42F55D9CF739D492EBE602 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		43D58D64FC36F9275E3EF385 /* UsageDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageDetailView.swift; sourceTree = "<group>"; };
 		88E621BE28A62CE1E2F6BDA2 /* DeepChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeepChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -136,6 +142,7 @@
 			children = (
 				C8981D9489DC6DDC9A45AD99,
 				1A065CC4FF344938D38EA63A,
+				B824461B84744A217188892E,
 				928047AE650BFFD1767772FF,
 			);
 			path = Support;
@@ -147,9 +154,11 @@
 				23CFD6C9C9CD9F5502A3F3CD,
 				83CF9EF7082278DF174FFF6E,
 				FCDB568020AB39EF2EBE73D9,
+				C13077BD87F3C8EC977B4764,
 				1832397BB8783A14089FEF42,
 				85D90CACD5A503F0DA5EBF98,
 				EA42F55D9CF739D492EBE602,
+				43D58D64FC36F9275E3EF385,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -251,6 +260,7 @@
 				89090E4C34C4DCADA4696378 /* ChatController.swift in Sources */,
 				64F5C96907B74BFE7176780A /* Formatters.swift in Sources */,
 				95E6A11C87BAEB573EDC0B0B /* KeychainStore.swift in Sources */,
+				E23C9F5583C2A623B02E46B4 /* Pricing.swift in Sources */,
 				3EAAFA81C941B03619A36F30 /* Theme.swift in Sources */,
 				3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */,
 				BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */,
@@ -258,9 +268,11 @@
 				D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */,
 				B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */,
 				FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */,
+				D0A33D7F6F36C88635A161D0 /* EditMessageView.swift in Sources */,
 				110EBFB5DE53052A2EDAC57B /* OnboardingView.swift in Sources */,
 				4F5C4778AC73BEEDCD066BD6 /* RootView.swift in Sources */,
 				1A9B0FAB386DB310E9A15678 /* SettingsView.swift in Sources */,
+				D7F5B4DD601B4D7D35A45193 /* UsageDetailView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -374,7 +386,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
@@ -383,7 +395,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -396,7 +408,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
@@ -405,7 +417,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

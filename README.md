@@ -1,7 +1,8 @@
 # DeepChat for iOS
 
-一个只面向 DeepSeek API 的轻量 iOS 聊天客户端：输入自己的 DeepSeek API Key，即可与 DeepSeek 对话，随时切换 **4.1 Flash / 4 Pro**，自由开关 **联网搜索** 与 **深度思考**。
+一个只面向 DeepSeek API 的轻量 iOS 聊天客户端：输入自己的 DeepSeek API Key，即可与 DeepSeek 对话，随时切换 **4.1 Flash / 4 Pro**，自由开关 **联网搜索** 与 **深度思考**；支持修改消息、重新生成回复并在多个版本间自由切换，查看每轮 token 与预估人民币费用，以及跟随系统 / 浅色 / 深色三种界面外观。
 
+- 当前版本：**1.1.0**（工程 build 2）
 - 最低系统：**iOS 14.0**（arm64，iPhone）
 - 无第三方依赖、无统计、无广告、无自带服务端
 - 原生 SwiftUI / UIKit，面向老设备做了流式渲染与内存优化
@@ -18,12 +19,14 @@
 - **联网搜索**：通过 DeepSeek 服务端工具 `deepseek_web_search` / `deepseek_read_url` 实现，App 内可以看到搜索、读网页、页内查找的进度以及引用来源
 - **深度思考**：开启后显示完整思考过程（流式时只渲染最新 2000 字，完成后可折叠展开）；与联网同时开启时，由服务端执行深度思考搜索
 - **流式输出**：逐字显示回答，可随时停止；60ms 节流刷新 UI，降低老设备压力
+- **修改与版本切换**：用户消息下方有「修改」按钮；保存后原内容保留为版本，可用 `‹ 1/2 ›` 箭头在修改前 / 修改后之间自由切换
+- **重新生成与版本切换**：AI 回复下方有「重新生成」按钮；每次生成都保留为独立版本，可在前后版本之间切换，并从选中的版本继续对话
 - **多会话**：本地保存历史对话，支持新建、切换、删除、清空
-- **失败恢复**：网络/API 错误映射为中文提示；最后一条失败回复可一键重试
-- **状态与用量**：每轮显示模型、联网/思考标记、输入/输出 token、缓存命中 token、思考 token
+- **失败恢复**：网络/API 错误映射为中文提示；失败或中断的回复可直接「重新生成」重试
+- **本轮用量与费用**：回复下方「本轮用量」展示该轮 token 明细，并按 DeepSeek 官方价目估算人民币费用
 - **账户余额**：设置页查询 `/user/balance`，显示币种、总余额、赠送余额与充值余额
-- **深色模式**：跟随系统外观
-- **本地存储**：会话保存在 App 沙盒；API Key 优先保存在系统钥匙串
+- **界面外观**：设置页可选跟随系统 / 浅色 / 深色，立即生效
+- **本地存储**：会话（包括编辑和重新生成产生的所有历史版本）保存在 App 沙盒；API Key 优先保存在系统钥匙串
 
 ## 获取 IPA
 
@@ -84,7 +87,8 @@ Xcode 16.x 仍能构建 iOS 14.0 目标：Apple DTS 在[开发者论坛](https:/
    - 思考过程（可展开 / 收起）
    - Markdown 渲染的回答与代码块（代码块支持一键复制）
    - 联网搜索来源（最多显示 8 条链接）
-   - 模型、联网/思考状态、token 用量详情
+   - 模型、联网/思考状态与总 token 数；带有可用用量数据的回复下方会出现「本轮用量」按钮
+   - 「重新生成」按钮；用户消息下方有「修改」按钮；同一位置存在多个版本时显示 `‹ n/m ›` 切换箭头
 
 ### 模型与联网
 
@@ -104,6 +108,42 @@ Xcode 16.x 仍能构建 iOS 14.0 目标：Apple DTS 在[开发者论坛](https:/
 
 具体行为以 DeepSeek 服务端当前实现为准。
 
+### 消息编辑、重新生成与版本
+
+- **修改用户消息**：点用户气泡下方的「修改」，保存后会保留原消息为旧版本，把修改后的内容作为同一位置的新版本，并立即用修改后的内容重新请求回答。新分支只继承被修改消息之前的上下文，修改前产生的后续消息仍保留在旧分支里。
+- **重新生成 AI 回复**：点回复下方的「重新生成」，App 会以当前问题之前的上下文重新向 DeepSeek 请求，原来的回复保留为旧版本。请求会使用当前选中的模型以及当前联网 / 深度思考开关。对较早的 AI 回复重新生成时，新分支会挂在该问题上，原来继续聊的后续消息仍完整保留在旧版本分支中；视图会切换，可用版本箭头随时切回。
+- **切换版本**：同一位置有多个版本时（修改前 / 修改后的用户消息，或多次重新生成的 AI 回复），消息下方会出现 `‹ n/m ›` 箭头。点左右箭头即可在版本之间切换；切换只改变当前活动的对话分支，不会删除旧内容。
+- **继续对话**：切到某个版本后再发送新消息或再次重新生成，会从该版本所在的分支继续，形成新的分支；其他旧分支仍然保留，可随时切换回来。切换版本本身不会发起 API 请求，也不会额外计费。
+- **生成过程中**：为避免分支状态冲突，生成期间「修改」、「重新生成」和版本箭头会暂时禁用；可先点红色按钮停止，再切换版本或重新生成。失败 / 中止的回复可点「重新生成」重试，也可以直接继续输入新消息。
+- 每个 AI 回复版本都会记录该次回复的 token 用量；用户消息不记录用量。切换 AI 回复版本后，回复下方显示的用量对应当前选中的那条回复。
+
+### 每轮用量与费用
+
+每次 AI 回复完成后，如果 DeepSeek 返回了本轮 `usage`，回复下方会显示 **「本轮用量」**。点开可以查看：
+
+- 总 tokens、输入 tokens、缓存命中输入、缓存未命中输入、输出 tokens
+- 输出中的深度思考 tokens（已包含在输出 tokens 内，不重复计费）
+- 本轮输入费用、输出费用、合计费用（人民币）
+- 本轮适用的时段（高峰 / 空闲）和单项单价
+
+当前内置单价（人民币 / 百万 tokens，2026-12-17 查询自 DeepSeek 官方人民币价格页）：
+
+| 模型 | 时段 | 缓存命中输入 | 缓存未命中输入 | 输出 |
+| --- | --- | ---: | ---: | ---: |
+| 4.1 Flash | 高峰 | ¥0.04 | ¥2 | ¥8 |
+| 4.1 Flash | 空闲 | ¥0.02 | ¥1 | ¥4 |
+| 4 Pro | 高峰 | ¥0.30 | ¥9 | ¥27 |
+| 4 Pro | 空闲 | ¥0.15 | ¥4.5 | ¥13.5 |
+
+- 高峰时段按北京时间判断：工作日 9:00–12:00、14:00–18:00；其余时间及周末为空闲时段。当前实现按周一至周五判断工作日，未内置中国法定节假日 / 调休日历，节假日费用请以官方账单为准。
+- 费用按该轮消息发起时间所在时段估算；`缓存未命中输入 = 输入 tokens − 缓存命中 tokens`（下限为 0）；思考 tokens 已包含在输出 tokens 中，不重复计费。
+- 联网工具调用目前不单独收费（以官方政策为准）。
+- **这是本地估算，不是 DeepSeek 官方账单**。如果中途停止、请求失败或接口未返回 `usage`，该轮不会出现「本轮用量」按钮；实际扣费、优惠与价格调整以 DeepSeek 平台账单为准。
+
+### 界面外观
+
+进入 **设置 → 外观**，可在 **跟随系统 / 浅色 / 深色** 三项之间切换。选择会立即应用到聊天页、设置页、消息编辑弹窗和用量详情弹窗，并自动保存，下次启动继续生效。
+
 ## 隐私与安全
 
 - App 只向 **`https://api.deepseek.com`** 发送请求，没有自建中转服务器，也不会把 Key 发送到其他域名
@@ -113,8 +153,10 @@ Xcode 16.x 仍能构建 iOS 14.0 目标：Apple DTS 在[开发者论坛](https:/
   - 该文件使用 iOS 文件保护等级 `completeFileProtectionUntilFirstUserAuthentication`，并标记为不进入 iCloud 备份
   - 如果设备已越狱 / TrollStore 环境可被其他高权限程序读取沙盒，这属于平台环境风险，请自行评估
 - 会话历史保存在 App 沙盒 `Application Support/DeepChat/Conversations/`，不上传云端
-- 请求只包含当前对话上下文；App 不包含统计 SDK、广告 SDK 或崩溃上报
+- 请求只包含当前活动分支上的对话上下文；被编辑或重新生成产生的非活动旧版本只保存在本地，不会发送给 API
+- App 不包含统计 SDK、广告 SDK 或崩溃上报
 - 会话中会保存服务端返回的 `reasoning_content`、`server_tool_calls` 与引用来源，便于后续轮次复用联网上下文；这些数据只会随对话请求再次发送给 DeepSeek
+- 修改和重新生成产生的所有历史版本都保存在同一份本地会话文件中；只有删除整个会话或「清空全部对话」才会移除它们，这些数据不会上传到除 DeepSeek 之外的服务器
 
 ## 目录结构
 
@@ -135,12 +177,15 @@ DeepChat-iOS/
 │   ├── Support/
 │   │   ├── Theme.swift
 │   │   ├── Formatters.swift
-│   │   └── KeychainStore.swift
+│   │   ├── KeychainStore.swift
+│   │   └── Pricing.swift             # 官方价目与人民币费用估算
 │   ├── Views/
 │   │   ├── RootView.swift
 │   │   ├── OnboardingView.swift
 │   │   ├── ChatView.swift
 │   │   ├── ConversationListView.swift
+│   │   ├── EditMessageView.swift     # 编辑用户消息
+│   │   ├── UsageDetailView.swift     # 本轮 token 与费用明细
 │   │   ├── SettingsView.swift
 │   │   └── Components/
 │   │       ├── Composer.swift
@@ -182,13 +227,31 @@ DeepChat-iOS/
 - `tools` 只在联网开关打开时发送；联网由服务端执行，客户端不执行工具，也不需要二次请求
 - 不发送 `max_tokens` / `temperature`，使用 DeepSeek 服务端默认值
 - 多轮历史中保留 assistant 的 `content`、`reasoning_content` 和原始 `server_tool_calls`，保证联网上下文可续用
+- 请求历史只从当前活动分支提取；仍在流式生成的占位回复、带错误的失败回复会被过滤，不发送给 API
+- 失败 / 中止回复被过滤后，如果继续发送新消息导致请求里出现两条相邻的 user 消息，请求构建阶段会把它们用空行合并为一条，以满足 DeepSeek 对 user / assistant 角色交替的要求；界面上两条消息仍各自保留
 - 流式响应同时处理 `delta.content`、`delta.reasoning_content`、choice 级 `server_tool_event`、最终分片中的 `server_tool_calls` / `annotations` / `usage`
 - 遇到 400 / 401 / 402 / 403 / 404 / 422 / 429 / 5xx、流中错误对象、网络错误都会转成中文提示
 - `finish_reason = length` 会提示内容被截断；`content_filter` 会显示安全策略拦截提示；用户主动停止保存为 `cancelled`
 
+### 消息版本与对话树
+
+- `ChatMessage` 保持消息内容、思考、来源、用量等字段；会话数据改用 `MessageNode` 树，节点保存 `parentID`、`childIDs` 与 `activeChildID`；`Conversation` 额外保存根消息的版本列表 `rootVersionIDs` 和当前根版本 `activeRootVersionID`
+- 界面显示的线性消息列表由 `Conversation.messages` 从当前根版本开始，沿 `activeChildID` 一直走到叶子得到；其他子节点作为历史版本保留，不参与当前显示与请求
+- 修改用户消息：在同一个父节点下添加新的用户消息兄弟节点（如果修改的是第一条消息，则添加新的根版本），把父节点的 `activeChildID` 指向新版本，再为新用户消息创建新的助手回复子节点
+- 重新生成：在同一个用户消息父节点下添加新的助手回复兄弟节点，并把它设为该父节点的 `activeChildID`
+- 版本切换：只修改根版本 / 父节点的活动指针，整条活动路径随之切换到所选版本所在的分支，不重写或复制节点内容，也不发起网络请求
+- 旧版（1.0.0）只含 `messages` 数组的会话 JSON 会自动迁移为一条父子链；`ConversationStore` 加载时会把仍标记为流式生成的节点恢复为中断状态，提示用「重新生成」继续
+
+### 外观实现
+
+- `AppSettings` 新增 `AppAppearance`（system / light / dark）并使用 UserDefaults 持久化
+- `RootView` 通过 `.preferredColorScheme(...)` 应用所选外观；`ChatView` 的 `.sheet` 内容也显式传入同一个值，保证弹窗与主界面一致
+- `Info.plist` 保持 `UIUserInterfaceStyle = Automatic`，实际外观由 App 内设置决定
+
 ### iOS 14 兼容
 
-- 只用 iOS 14 已有的 SwiftUI / UIKit API（`NavigationView`、`LazyVStack`、`Menu`、`InsetGroupedListStyle`、`onChange` 单参数闭包等）
+- 只用 iOS 14 已有的 SwiftUI / UIKit API（`NavigationView`、`LazyVStack`、`Menu`、`InsetGroupedListStyle`、`sheet(item:)`、`SegmentedPickerStyle`、`onChange` 单参数闭包等）
+- 等宽数字使用 iOS 13+ 的 `Font.monospacedDigit()`，不使用 iOS 15 才提供的 `Text.monospacedDigit()`
 - 未使用 `.foregroundStyle`、`.tint`、`.task`、`.searchable`、`.textSelection`、`.presentationDetents`、`@FocusState` 等 iOS 15+ 接口
 - `Info.plist` 面向 SwiftUI `@main` 生命周期，包含最小 `UIApplicationSceneManifest`，不设置 ATS 例外（只访问 HTTPS）
 
@@ -198,6 +261,8 @@ DeepChat-iOS/
 - 流式阶段以纯文本显示，结束后才启用完整的 Markdown 解析和代码块 / 链接视图
 - 思考过程在流式阶段只显示最后 2000 个字符，完成后完整内容可展开
 - UI 更新按 60ms 节流；重试 / 切换会话时不会滚动动画
+- 编辑和重新生成只向消息树追加节点并切换活动指针，不复制或重建整段历史；费用在打开「本轮用量」时按需计算
+- 编辑弹窗使用原生 `TextEditor`；旧的线性会话无需用户操作即可在加载时迁移
 
 ## 常见问题
 
@@ -212,6 +277,18 @@ DeepSeek 官方联网工具指南推荐使用 4.1 Flash。服务端拒绝时会�
 
 **回答被截断 / 出现安全提示？**  
 `finish_reason=length` 表示达到输出上限，可让模型继续生成；`content_filter` 表示内容被安全策略拦截，App 会给出相应提示。
+
+**修改消息 / 重新生成后，原来的内容去哪了？**  
+旧内容不会被删除：原用户消息或原 AI 回复会保留为同一位置的旧版本，消息下方出现 `‹ n/m ›` 箭头后即可切换。修改较早的用户消息时，新分支不包含原消息之后的内容；切回该消息的旧版本，原来的后续对话会重新出现。切换到某个版本后再发送或重新生成，会从选中的分支继续，旧分支仍然保留。
+
+**每次修改 / 重新生成都会重新消耗 token 吗？**  
+只有实际发出 API 请求才会消耗 token。修改消息并保存、点击「重新生成」都会发起新请求，对应的回复分别记录自己的用量；仅在本地切换版本不会发起请求，也不会产生费用。
+
+**为什么「本轮用量」和 DeepSeek 平台账单不完全一致？**  
+App 根据服务端返回的 `usage` 和内置价目计算，是本地估算而非官方账单；实际扣费还会受官方价格调整、优惠、计费时间点、联网工具政策等影响。高峰 / 空闲时段按消息发起时的北京时间判断，未内置法定节假日日历。最终以 DeepSeek 平台账单为准。
+
+**怎么切换白天 / 黑暗模式？**  
+进入 **设置 → 外观**，选择「跟随系统」「浅色」或「深色」。切换立即生效，并会记住选择。
 
 **构建失败提示没有 Xcode 16.x / 部署目标不支持？**  
 确认运行在 `macos-15`（或带 Xcode 16.4 的 Mac），并保留 `IPHONEOS_DEPLOYMENT_TARGET=14.0`。CI 会优先选择 Xcode 16.x；如果日志显示已回退到 Xcode 26.x 且它对 iOS 14.0 报错，请改用带 Xcode 16.4 的 macOS 15 环境本地构建。不要把部署目标提高到 15.0，否则 iOS 14 设备无法安装。
@@ -231,10 +308,11 @@ node tools/gen-xcodeproj.mjs
 
 本地环境没有 Swift 编译器，因此只做了静态校验：
 
-- Xcode 工程生成器和 pbxproj OpenStep 解析校验通过
+- Xcode 工程生成器和 pbxproj OpenStep 解析校验通过（22 个 Swift 文件、24 个文件引用；MARKETING_VERSION 1.1.0、CURRENT_PROJECT_VERSION 2、iOS 14.0）
 - Info.plist、两个 `Contents.json` 解析通过
 - 9 个 App 图标尺寸、RGB 不透明、文件齐全
-- 所有 Swift 文件通过 tree-sitter 语法解析（不能替代 Xcode 类型检查）
+- 所有 22 个 Swift 文件通过 tree-sitter 语法解析（不能替代 Xcode 类型检查）
+- 另做了一轮 iOS 14 API 审查：等宽数字改用 `Font.monospacedDigit()`（iOS 13+），未使用 `Text.monospacedDigit()` 等 iOS 15+ 接口
 - GitHub Actions 的 YAML 为人工检查（本机无 YAML 解析器）
 
 **未在真机或模拟器运行过，也未实际编译出 IPA。** 首次在 Xcode / Actions 中构建时，请留意编译日志。
@@ -248,6 +326,8 @@ node tools/gen-xcodeproj.mjs
 - Markdown 为轻量自研解析器，不覆盖完整 CommonMark / GFM 语法
 - 只有未签名 IPA 方案，不包含 App Store 签名配置
 - 4 Pro 的联网工具支持情况取决于 DeepSeek 服务端，界面会在选择 Pro + 联网时提醒
+- 费用为本地估算，仅基于接口返回的 `usage` 与内置价目；不处理优惠、赠送额度、官方调价或中国法定节假日 / 调休
+- 编辑与重新生成产生的版本只保存在本机，不提供跨设备同步、版本导出或单独删除某个中间版本的功能；要清除这些历史需删除整个会话或清空全部对话
 
 ## License
 

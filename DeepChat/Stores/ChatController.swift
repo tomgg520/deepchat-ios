@@ -7,6 +7,9 @@ final class ChatController: ObservableObject {
     @Published private(set) var isStreaming = false
     @Published private(set) var streamingMessageID: UUID?
     @Published var scrollTick = 0
+    /// Set when the next scroll should focus a specific message (version switch)
+    /// instead of the bottom of the conversation.
+    @Published var scrollTargetID: UUID?
     @Published var alertMessage: String?
 
     private struct Draft {
@@ -51,61 +54,112 @@ final class ChatController: ObservableObject {
         }
 
         let now = Date()
-        if current.title == "新对话" {
-            current.title = ChatController.makeTitle(trimmed)
-        }
+        let userMessage = ChatMessage(role: .user,
+                                      content: trimmed,
+                                      model: model,
+                                      webSearch: webSearch,
+                                      thinking: thinking,
+                                      createdAt: now)
+        appendToActivePath(userMessage)
+        refreshTitleFromActivePath()
         current.updatedAt = now
-        current.messages.append(ChatMessage(role: .user,
-                                            content: trimmed,
-                                            model: model,
-                                            webSearch: webSearch,
-                                            thinking: thinking,
-                                            createdAt: now))
-        persistCurrent()
+        startAssistantReply(parentUserID: userMessage.id,
+                            model: model,
+                            webSearch: webSearch,
+                            thinking: thinking,
+                            apiKey: apiKey)
+    }
 
-        let body: Data
-        do {
-            body = try DeepSeekClient.makeRequestBody(
-                messages: current.messages,
-                model: model,
-                webSearch: webSearch,
-                thinking: thinking
-            )
-        } catch {
-            appendImmediateError("请求构造失败，请重试。",
-                                 model: model,
-                                 webSearch: webSearch,
-                                 thinking: thinking)
+    /// Edit a user message. The edited message becomes a sibling version so the
+    /// original message and all replies that followed it stay in the tree.
+    func editUserMessage(messageID: UUID,
+                         text: String,
+                         model: ChatModel,
+                         webSearch: Bool,
+                         thinking: Bool,
+                         apiKey: String) {
+        guard !isStreaming else { return }
+        let trimmed = text.trimmed
+        guard !trimmed.isEmpty else { return }
+        guard !apiKey.trimmed.isEmpty else {
+            alertMessage = "请先在设置中填写 DeepSeek API Key"
+            return
+        }
+        guard current.messages.contains(where: { $0.id == messageID }),
+              let target = current.nodes.first(where: { $0.id == messageID }),
+              target.message.role == .user else {
+            return
+        }
+        guard target.message.content.trimmed != trimmed else { return }
+
+        let now = Date()
+        let message = ChatMessage(role: .user,
+                                  content: trimmed,
+                                  model: model,
+                                  webSearch: webSearch,
+                                  thinking: thinking,
+                                  createdAt: now)
+
+        if let parentID = target.parentID {
+            guard current.addChild(message: message, to: parentID) != nil else {
+                alertMessage = "无法修改这条消息：找不到对话位置。"
+                return
+            }
+        } else {
+            current.addRootVersion(message)
+        }
+
+        refreshTitleFromActivePath()
+        current.updatedAt = now
+        startAssistantReply(parentUserID: message.id,
+                            model: model,
+                            webSearch: webSearch,
+                            thinking: thinking,
+                            apiKey: apiKey)
+    }
+
+    /// Re-run an assistant reply as a new sibling version. The original reply and
+    /// its continuation remain available from the version switcher.
+    func regenerate(messageID: UUID,
+                    model: ChatModel,
+                    webSearch: Bool,
+                    thinking: Bool,
+                    apiKey: String) {
+        guard !isStreaming else { return }
+        guard !apiKey.trimmed.isEmpty else {
+            alertMessage = "请先在设置中填写 DeepSeek API Key"
+            return
+        }
+        guard current.messages.contains(where: { $0.id == messageID }),
+              let target = current.nodes.first(where: { $0.id == messageID }),
+              target.message.role == .assistant,
+              let parentID = target.parentID,
+              let parent = current.nodes.first(where: { $0.id == parentID }),
+              parent.message.role == .user else {
             return
         }
 
-        let placeholderID = UUID()
-        let statusText = webSearch ? "正在准备联网…" : (thinking ? "正在思考…" : "正在生成…")
-        current.messages.append(ChatMessage(id: placeholderID,
-                                            role: .assistant,
-                                            model: model,
-                                            webSearch: webSearch,
-                                            thinking: thinking,
-                                            status: statusText,
-                                            createdAt: Date(),
-                                            isStreaming: true))
-        isStreaming = true
-        streamingMessageID = placeholderID
-        draft = Draft(messageID: placeholderID, status: statusText)
-        lastFlush = Date.distantPast
-        scrollTick += 1
+        startAssistantReply(parentUserID: parentID,
+                            model: model,
+                            webSearch: webSearch,
+                            thinking: thinking,
+                            apiKey: apiKey)
+    }
 
-        let newClient = DeepSeekClient()
-        client = newClient
-        newClient.start(apiKey: apiKey.trimmed, body: body) { [weak self, weak newClient] event in
-            guard let self = self,
-                  let client = newClient,
-                  self.client === client,
-                  self.streamingMessageID == placeholderID else {
-                return
-            }
-            self.handle(event, messageID: placeholderID)
+    /// Legacy retry entry point. New UI uses `regenerate(messageID:...)` with
+    /// the current model and toggles.
+    func retry(apiKey: String) {
+        guard !isStreaming,
+              let last = current.messages.last,
+              last.role == .assistant,
+              last.errorMessage != nil else {
+            return
         }
+        regenerate(messageID: last.id,
+                   model: last.model,
+                   webSearch: last.webSearch,
+                   thinking: last.thinking,
+                   apiKey: apiKey)
     }
 
     func stop() {
@@ -127,34 +181,106 @@ final class ChatController: ObservableObject {
         }
     }
 
-    func retry(apiKey: String) {
-        guard !isStreaming,
-              let last = current.messages.last,
-              last.role == .assistant,
-              last.errorMessage != nil,
-              let userIndex = current.messages.lastIndex(where: { $0.role == .user }) else {
-            return
-        }
-        guard !apiKey.trimmed.isEmpty else {
-            alertMessage = "请先在设置中填写 DeepSeek API Key"
-            return
-        }
+    // MARK: - Versions
 
-        let text = current.messages[userIndex].content
-        let model = last.model
-        let webSearch = last.webSearch
-        let thinking = last.thinking
-
-        current.messages.removeLast()
-        current.messages.remove(at: userIndex)
-        send(text: text,
-             model: model,
-             webSearch: webSearch,
-             thinking: thinking,
-             apiKey: apiKey)
+    func versionInfo(for messageID: UUID) -> MessageVersionInfo? {
+        current.versionInfo(for: messageID)
     }
 
-    // MARK: - Event handling
+    @discardableResult
+    func selectVersion(of messageID: UUID, direction: Int) -> Bool {
+        guard !isStreaming else { return false }
+        guard let targetID = current.selectVersion(of: messageID, direction: direction) else {
+            return false
+        }
+        refreshTitleFromActivePath()
+        scrollTargetID = targetID
+        scrollTick += 1
+        persistCurrent(touch: false)
+        return true
+    }
+
+    // MARK: - Reply streaming
+
+    private func startAssistantReply(parentUserID: UUID,
+                                     model: ChatModel,
+                                     webSearch: Bool,
+                                     thinking: Bool,
+                                     apiKey: String) {
+        let placeholderID = UUID()
+        let statusText = webSearch ? "正在准备联网…" : (thinking ? "正在思考…" : "正在生成…")
+        let placeholder = ChatMessage(id: placeholderID,
+                                      role: .assistant,
+                                      model: model,
+                                      webSearch: webSearch,
+                                      thinking: thinking,
+                                      status: statusText,
+                                      createdAt: Date(),
+                                      isStreaming: true)
+
+        guard current.addChild(message: placeholder, to: parentUserID) != nil else {
+            alertMessage = "无法开始生成，请重试。"
+            persistCurrent()
+            return
+        }
+
+        isStreaming = true
+        streamingMessageID = placeholderID
+        draft = Draft(messageID: placeholderID, status: statusText)
+        lastFlush = Date.distantPast
+        scrollTargetID = nil
+        scrollTick += 1
+
+        let body: Data
+        do {
+            // The placeholder is filtered out by DeepSeekClient because it is
+            // still streaming, so the request ends at the selected user node.
+            body = try DeepSeekClient.makeRequestBody(messages: current.messages,
+                                                      model: model,
+                                                      webSearch: webSearch,
+                                                      thinking: thinking)
+        } catch {
+            failReplyBeforeRequest(messageID: placeholderID)
+            return
+        }
+
+        // Persist the user node and the selected assistant placeholder. If the
+        // app is killed during generation, ConversationStore marks it interrupted.
+        persistCurrent()
+
+        let newClient = DeepSeekClient()
+        client = newClient
+        newClient.start(apiKey: apiKey.trimmed, body: body) { [weak self, weak newClient] event in
+            guard let self = self,
+                  let client = newClient,
+                  self.client === client,
+                  self.streamingMessageID == placeholderID else {
+                return
+            }
+            self.handle(event, messageID: placeholderID)
+        }
+    }
+
+    private func failReplyBeforeRequest(messageID: UUID) {
+        pendingFlush?.cancel()
+        pendingFlush = nil
+
+        if let index = current.nodes.firstIndex(where: { $0.id == messageID }) {
+            var message = current.nodes[index].message
+            message.status = nil
+            message.errorMessage = "请求构造失败，请重试。"
+            message.finishReason = "error"
+            message.isStreaming = false
+            current.nodes[index].message = message
+        }
+
+        draft = nil
+        client = nil
+        isStreaming = false
+        streamingMessageID = nil
+        current.updatedAt = Date()
+        persistCurrent()
+    }
 
     private func handle(_ event: DeepSeekStreamEvent, messageID: UUID) {
         guard var copy = draft, copy.messageID == messageID else { return }
@@ -198,23 +324,6 @@ final class ChatController: ObservableObject {
         scheduleFlush()
     }
 
-    private func appendImmediateError(_ message: String,
-                                      model: ChatModel,
-                                      webSearch: Bool,
-                                      thinking: Bool) {
-        let now = Date()
-        current.messages.append(ChatMessage(role: .assistant,
-                                            model: model,
-                                            webSearch: webSearch,
-                                            thinking: thinking,
-                                            errorMessage: message,
-                                            finishReason: "error",
-                                            createdAt: now))
-        current.updatedAt = now
-        persistCurrent()
-        scrollTick += 1
-    }
-
     private func scheduleFlush() {
         let now = Date()
         let elapsed = now.timeIntervalSince(lastFlush)
@@ -239,18 +348,18 @@ final class ChatController: ObservableObject {
 
     private func flushDraft() {
         guard let draft = draft,
-              let index = current.messages.firstIndex(where: { $0.id == draft.messageID }) else {
+              let index = current.nodes.firstIndex(where: { $0.id == draft.messageID }) else {
             return
         }
 
-        current.messages[index].content = draft.content
-        current.messages[index].reasoning = draft.reasoningTopLevel
-        current.messages[index].reasoningLog = draft.reasoningLog
-        current.messages[index].status = draft.status
-        current.messages[index].serverToolCalls = draft.serverToolCallsJSON
-        current.messages[index].annotations = draft.annotations
-        current.messages[index].usage = draft.usage
-        current.messages[index].finishReason = draft.finishReason
+        current.nodes[index].message.content = draft.content
+        current.nodes[index].message.reasoning = draft.reasoningTopLevel
+        current.nodes[index].message.reasoningLog = draft.reasoningLog
+        current.nodes[index].message.status = draft.status
+        current.nodes[index].message.serverToolCalls = draft.serverToolCallsJSON
+        current.nodes[index].message.annotations = draft.annotations
+        current.nodes[index].message.usage = draft.usage
+        current.nodes[index].message.finishReason = draft.finishReason
         scrollTick += 1
     }
 
@@ -266,8 +375,8 @@ final class ChatController: ObservableObject {
             return
         }
 
-        if let index = current.messages.firstIndex(where: { $0.id == messageID }) {
-            var message = current.messages[index]
+        if let index = current.nodes.firstIndex(where: { $0.id == messageID }) {
+            var message = current.nodes[index].message
             message.content = pending.content
             message.reasoning = pending.reasoningTopLevel
             message.reasoningLog = pending.reasoningLog
@@ -309,7 +418,7 @@ final class ChatController: ObservableObject {
                 message.errorMessage = "未收到回复，请稍后重试。"
             }
 
-            current.messages[index] = message
+            current.nodes[index].message = message
         }
 
         draft = nil
@@ -321,11 +430,31 @@ final class ChatController: ObservableObject {
         persistCurrent()
     }
 
+    // MARK: - Helpers
+
+    private func appendToActivePath(_ message: ChatMessage) {
+        if let last = current.messages.last {
+            if current.addChild(message: message, to: last.id) != nil {
+                return
+            }
+        }
+        current.addRootVersion(message)
+    }
+
+    private func refreshTitleFromActivePath() {
+        guard let firstUser = current.messages.first(where: { $0.role == .user }) else { return }
+        let title = ChatController.makeTitle(firstUser.content)
+        if current.title != title {
+            current.title = title
+        }
+    }
+
     // MARK: - Conversations
 
     func newConversation() {
         guard !isStreaming else { return }
         current = Conversation.fresh()
+        scrollTargetID = nil
         scrollTick += 1
     }
 
@@ -336,6 +465,7 @@ final class ChatController: ObservableObject {
         }
         if current.id != id {
             current = conversation
+            scrollTargetID = nil
             scrollTick += 1
         }
     }
@@ -348,6 +478,7 @@ final class ChatController: ObservableObject {
 
         if wasCurrent {
             current = conversations.first ?? Conversation.fresh()
+            scrollTargetID = nil
             scrollTick += 1
         }
     }
@@ -356,12 +487,15 @@ final class ChatController: ObservableObject {
         guard !isStreaming else { return }
         conversations.removeAll()
         current = Conversation.fresh()
+        scrollTargetID = nil
         ConversationStore.deleteAll()
         scrollTick += 1
     }
 
-    private func persistCurrent() {
-        current.updatedAt = Date()
+    private func persistCurrent(touch: Bool = true) {
+        if touch {
+            current.updatedAt = Date()
+        }
 
         if current.messages.isEmpty {
             let id = current.id
