@@ -130,9 +130,13 @@ enum MarkdownParser {
 }
 
 enum MarkdownInline {
-    static func render(_ text: String) -> Text {
+    private static let inlineRegex: NSRegularExpression? = {
         let pattern = "(`[^`]+`|\\*\\*[^*]+\\*\\*|\\*[^*\\n]+\\*|_[^_\\n]+_|\\[[^\\]]+\\]\\([^)]+\\))"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        return try? NSRegularExpression(pattern: pattern)
+    }()
+
+    static func render(_ text: String) -> Text {
+        guard let regex = inlineRegex else {
             return Text(text)
         }
 
@@ -184,12 +188,35 @@ enum MarkdownInline {
 
 // MARK: - 渲染
 
+private final class MarkdownBlockCacheEntry {
+    let blocks: [MarkdownBlock]
+
+    init(_ blocks: [MarkdownBlock]) {
+        self.blocks = blocks
+    }
+}
+
 struct MarkdownView: View {
     let text: String
     @Environment(\.colorScheme) private var scheme
 
+    /// Parsing is independent of the color scheme, so a parsed message can be
+    /// reused across SwiftUI re-renders while scrolling or typing.
+    private static let blockCache: NSCache<NSString, MarkdownBlockCacheEntry> = {
+        let cache = NSCache<NSString, MarkdownBlockCacheEntry>()
+        cache.countLimit = 200
+        cache.totalCostLimit = 2_000_000
+        return cache
+    }()
+
     private var blocks: [MarkdownBlock] {
-        MarkdownParser.parse(text)
+        let key = text as NSString
+        if let cached = Self.blockCache.object(forKey: key) {
+            return cached.blocks
+        }
+        let parsed = MarkdownParser.parse(text)
+        Self.blockCache.setObject(MarkdownBlockCacheEntry(parsed), forKey: key, cost: text.utf16.count)
+        return parsed
     }
 
     var body: some View {

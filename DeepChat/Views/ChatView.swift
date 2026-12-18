@@ -29,6 +29,15 @@ struct ChatView: View {
     @State private var input = ""
     @State private var activeSheet: ChatSheet?
 
+    // Only a window of the active conversation path is kept in the view tree.
+    // Older pages are appended when the user scrolls up to the top.
+    private static let messagePageSize = 24
+    @State private var windowConversationID: UUID?
+    @State private var windowStartIndex = 0
+    @State private var windowGeneration = 0
+    @State private var canLoadEarlier = false
+    @State private var isLoadingEarlier = false
+
     private var alertBinding: Binding<Bool> {
         Binding(
             get: { store.alertMessage != nil },
@@ -196,10 +205,27 @@ struct ChatView: View {
     // MARK: - Messages
 
     private var messageArea: some View {
-        ScrollViewReader { proxy in
+        let messages = store.current.messages
+        let start = windowStart(for: messages.count)
+        let visibleMessages = start < messages.count ? Array(messages[start...]) : []
+        let anchorID = start < messages.count ? messages[start].id : nil
+
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(store.current.messages) { message in
+                    if start > 0,
+                       canLoadEarlier,
+                       windowConversationID == store.current.id,
+                       let earlierAnchorID = anchorID {
+                        earlierMessagesLoader(
+                            proxy: proxy,
+                            anchorID: earlierAnchorID,
+                            currentStart: start
+                        )
+                        .id("load-earlier-\(start)")
+                    }
+
+                    ForEach(visibleMessages) { message in
                         MessageRow(
                             message: message,
                             versionInfo: store.versionInfo(for: message.id),
@@ -231,12 +257,18 @@ struct ChatView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 8)
             }
-            .onAppear { scrollToBottom(proxy) }
+            .onAppear {
+                if windowConversationID != store.current.id {
+                    prepareWindow(proxy)
+                } else {
+                    scrollToBottom(proxy)
+                }
+            }
             .onChange(of: store.scrollTick) { _ in
                 handleScrollTick(proxy)
             }
             .onChange(of: store.current.id) { _ in
-                scrollToBottom(proxy)
+                prepareWindow(proxy)
             }
             .contentShape(Rectangle())
             .simultaneousGesture(
@@ -244,6 +276,35 @@ struct ChatView: View {
                     hideKeyboard()
                 }
             )
+        }
+    }
+
+    private func earlierMessagesLoader(
+        proxy: ScrollViewProxy,
+        anchorID: UUID,
+        currentStart: Int
+    ) -> some View {
+        Button(action: {
+            loadEarlierMessages(proxy: proxy, anchorID: anchorID, currentStart: currentStart)
+        }) {
+            HStack(spacing: 6) {
+                ProgressView()
+                    .progressViewStyle(
+                        CircularProgressViewStyle(tint: Theme.subtleText(scheme))
+                    )
+                    .scaleEffect(0.65)
+                Text("加载更早消息")
+                    .font(.system(size: 12))
+                    .foregroundColor(Theme.subtleText(scheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainButtonStyle())
+        .accessibilityLabel(Text("加载更早消息"))
+        .onAppear {
+            loadEarlierMessages(proxy: proxy, anchorID: anchorID, currentStart: currentStart)
         }
     }
 
@@ -362,6 +423,70 @@ struct ChatView: View {
         store.stop()
     }
 
+    private func windowStart(for messageCount: Int) -> Int {
+        guard messageCount > 0 else { return 0 }
+        let tailStart = max(0, messageCount - Self.messagePageSize)
+        guard windowConversationID == store.current.id else { return tailStart }
+        return min(max(windowStartIndex, 0), tailStart)
+    }
+
+    private func prepareWindow(_ proxy: ScrollViewProxy) {
+        windowGeneration += 1
+        let generation = windowGeneration
+        let conversationID = store.current.id
+
+        windowConversationID = conversationID
+        windowStartIndex = max(0, store.current.messages.count - Self.messagePageSize)
+        canLoadEarlier = false
+        isLoadingEarlier = false
+
+        DispatchQueue.main.async {
+            guard windowGeneration == generation, store.current.id == conversationID else { return }
+            proxy.scrollTo("bottom", anchor: .bottom)
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                guard windowGeneration == generation, store.current.id == conversationID else { return }
+                canLoadEarlier = true
+            }
+        }
+    }
+
+    private func loadEarlierMessages(
+        proxy: ScrollViewProxy,
+        anchorID: UUID,
+        currentStart: Int
+    ) {
+        guard canLoadEarlier,
+              !isLoadingEarlier,
+              currentStart > 0,
+              windowConversationID == store.current.id else { return }
+
+        let generation = windowGeneration
+        let conversationID = store.current.id
+        let newStart = max(0, currentStart - Self.messagePageSize)
+
+        isLoadingEarlier = true
+        windowStartIndex = newStart
+
+        DispatchQueue.main.async {
+            guard windowGeneration == generation,
+                  windowConversationID == conversationID,
+                  store.current.id == conversationID else {
+                if windowGeneration == generation {
+                    isLoadingEarlier = false
+                }
+                return
+            }
+
+            proxy.scrollTo(anchorID, anchor: .top)
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                guard windowGeneration == generation, store.current.id == conversationID else { return }
+                isLoadingEarlier = false
+            }
+        }
+    }
+
     private func handleScrollTick(_ proxy: ScrollViewProxy) {
         let target = store.scrollTargetID
         if store.scrollTargetID != nil {
@@ -369,11 +494,39 @@ struct ChatView: View {
         }
 
         DispatchQueue.main.async {
+            let conversationID = store.current.id
+            let tailStart = max(0, store.current.messages.count - Self.messagePageSize)
+
             if let target = target {
+                if windowStartIndex > tailStart {
+                    windowStartIndex = tailStart
+                }
                 proxy.scrollTo(target, anchor: .center)
-            } else {
-                proxy.scrollTo("bottom", anchor: .bottom)
+                return
             }
+
+            guard windowConversationID == conversationID, windowStartIndex == tailStart else {
+                windowGeneration += 1
+                let generation = windowGeneration
+
+                windowConversationID = conversationID
+                windowStartIndex = tailStart
+                canLoadEarlier = false
+                isLoadingEarlier = false
+
+                DispatchQueue.main.async {
+                    guard windowGeneration == generation, store.current.id == conversationID else { return }
+                    proxy.scrollTo("bottom", anchor: .bottom)
+
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        guard windowGeneration == generation, store.current.id == conversationID else { return }
+                        canLoadEarlier = true
+                    }
+                }
+                return
+            }
+
+            proxy.scrollTo("bottom", anchor: .bottom)
         }
     }
 

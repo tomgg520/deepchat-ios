@@ -378,18 +378,24 @@ struct Conversation: Identifiable, Codable, Equatable {
 
     /// Messages on the currently selected root-to-leaf path.
     var messages: [ChatMessage] {
-        var result: [ChatMessage] = []
+        var nodesByID: [UUID: MessageNode] = [:]
+        nodesByID.reserveCapacity(nodes.count)
+        for node in nodes where nodesByID[node.id] == nil {
+            nodesByID[node.id] = node
+        }
+
+        var pathNodes: [MessageNode] = []
         var seen = Set<UUID>()
         var nextID = activeRootVersionID ?? rootVersionIDs.last
 
         while let id = nextID,
               !seen.contains(id),
-              let node = nodes.first(where: { $0.id == id }) {
+              let node = nodesByID[id] {
             seen.insert(id)
-            result.append(node.message)
+            pathNodes.append(node)
             nextID = node.activeChildID
         }
-        return result
+        return pathNodes.map { $0.message }
     }
 
     var previewText: String {
