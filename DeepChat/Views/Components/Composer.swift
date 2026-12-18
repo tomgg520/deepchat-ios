@@ -26,7 +26,7 @@ struct Composer: View {
                         .allowsHitTesting(false)
                 }
 
-                GrowingTextView(text: $text, height: $fieldHeight, onSend: handleSend)
+                GrowingTextView(text: $text, height: $fieldHeight)
                     .frame(height: fieldHeight)
             }
             .padding(.horizontal, 14)
@@ -75,7 +75,6 @@ struct Composer: View {
 struct GrowingTextView: UIViewRepresentable {
     @Binding var text: String
     @Binding var height: CGFloat
-    var onSend: () -> Void
 
     private let minHeight: CGFloat = 23
     private let maxHeight: CGFloat = 110
@@ -97,8 +96,8 @@ struct GrowingTextView: UIViewRepresentable {
         view.isScrollEnabled = false
         view.showsVerticalScrollIndicator = false
         view.keyboardDismissMode = .interactive
-        view.returnKeyType = .send
-        view.enablesReturnKeyAutomatically = true
+        view.returnKeyType = .default
+        view.enablesReturnKeyAutomatically = false
         view.autocorrectionType = .yes
         view.smartQuotesType = .no
         view.smartDashesType = .no
@@ -131,16 +130,6 @@ struct GrowingTextView: UIViewRepresentable {
         func textViewDidChange(_ textView: UITextView) {
             parent.text = textView.text ?? ""
             updateHeight(textView)
-        }
-
-        func textView(_ textView: UITextView,
-                      shouldChangeTextIn range: NSRange,
-                      replacementText text: String) -> Bool {
-            if text == "\n" {
-                parent.onSend()
-                return false
-            }
-            return true
         }
 
         func updateHeight(_ textView: UITextView) {

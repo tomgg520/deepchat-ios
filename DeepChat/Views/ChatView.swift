@@ -163,6 +163,12 @@ struct ChatView: View {
         .padding(.horizontal, 12)
         .padding(.top, 4)
         .padding(.bottom, 8)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                hideKeyboard()
+            }
+        )
     }
 
     // MARK: - Sheets
@@ -232,6 +238,12 @@ struct ChatView: View {
             .onChange(of: store.current.id) { _ in
                 scrollToBottom(proxy)
             }
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    hideKeyboard()
+                }
+            )
         }
     }
 
@@ -282,6 +294,12 @@ struct ChatView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            TapGesture().onEnded {
+                hideKeyboard()
+            }
+        )
     }
 
     // MARK: - Actions

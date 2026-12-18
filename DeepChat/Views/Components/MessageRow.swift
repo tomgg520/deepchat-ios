@@ -14,6 +14,13 @@ struct MessageRow: View {
     let onNextVersion: () -> Void
 
     @State private var isReasoningExpanded: Bool
+    @State private var isUserMessageExpanded = false
+
+    private static let collapseCharacterThreshold = 600
+    private static let collapseExplicitLineThreshold = 8
+    private static let collapsedLineLimit = 12
+    private static let userTextHorizontalChrome: CGFloat = 112
+    private static let userLineCountCache = NSCache<NSString, NSNumber>()
 
     init(message: ChatMessage,
          versionInfo: MessageVersionInfo?,
@@ -55,20 +62,41 @@ struct MessageRow: View {
         HStack(alignment: .top, spacing: 8) {
             Spacer(minLength: 44)
             VStack(alignment: .trailing, spacing: 6) {
-                Text(message.content)
-                    .font(.system(size: 16))
-                    .foregroundColor(.white)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Theme.bubbleGradient)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .contextMenu {
-                        Button(action: copyContent) {
-                            Label("复制", systemImage: "doc.on.doc")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(message.content)
+                        .font(.system(size: 16))
+                        .foregroundColor(.white)
+                        .lineSpacing(4)
+                        .lineLimit(shouldCollapseUserText && !isUserMessageExpanded ? Self.collapsedLineLimit : nil)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if shouldCollapseUserText {
+                        Button(action: toggleUserMessageExpansion) {
+                            HStack(spacing: 4) {
+                                Text(isUserMessageExpanded ? "收起" : "展开全文")
+                                Image(systemName: isUserMessageExpanded ? "chevron.up" : "chevron.down")
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.92))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.16))
+                            .clipShape(Capsule())
                         }
+                        .buttonStyle(PlainButtonStyle())
+                        .accessibilityLabel(Text(isUserMessageExpanded ? "收起消息" : "展开完整消息"))
                     }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Theme.bubbleGradient)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contextMenu {
+                    Button(action: copyContent) {
+                        Label("复制", systemImage: "doc.on.doc")
+                    }
+                }
 
                 HStack(spacing: 6) {
                     if let info = versionInfo, info.total > 1 {
@@ -85,6 +113,72 @@ struct MessageRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var shouldCollapseUserText: Bool {
+        let content = message.content
+        let explicitLineCount = content.components(separatedBy: .newlines).count
+        guard content.count >= Self.collapseCharacterThreshold ||
+              explicitLineCount >= Self.collapseExplicitLineThreshold else {
+            return false
+        }
+        return renderedUserLineCount() > Self.collapsedLineLimit
+    }
+
+    private func toggleUserMessageExpansion() {
+        Haptics.light()
+        isUserMessageExpanded.toggle()
+    }
+
+    /// Counts the lines the user bubble would render on this screen width.
+    /// Long-message rows are cached so streaming updates do not re-layout them repeatedly.
+    private func renderedUserLineCount() -> Int {
+        let content = message.content
+        let width = max(UIScreen.main.bounds.width - Self.userTextHorizontalChrome, 80)
+        let key = "\(message.id.uuidString)-\(Int(width))-\(content.hashValue)" as NSString
+
+        if let cached = Self.userLineCountCache.object(forKey: key) {
+            return cached.intValue
+        }
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 4
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributed = NSAttributedString(
+            string: content,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 16),
+                .paragraphStyle: paragraph
+            ]
+        )
+
+        let storage = NSTextStorage(attributedString: attributed)
+        let layoutManager = NSLayoutManager()
+        let container = NSTextContainer(
+            size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        )
+        container.lineFragmentPadding = 0
+        container.maximumNumberOfLines = 0
+        container.lineBreakMode = .byWordWrapping
+        layoutManager.addTextContainer(container)
+        storage.addLayoutManager(layoutManager)
+        layoutManager.ensureLayout(for: container)
+
+        let glyphRange = layoutManager.glyphRange(for: container)
+        let glyphEnd = NSMaxRange(glyphRange)
+        var glyphIndex = glyphRange.location
+        var lineCount = 0
+
+        while glyphIndex < glyphEnd {
+            var lineRange = NSRange(location: 0, length: 0)
+            layoutManager.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: &lineRange)
+            if lineRange.length == 0 { break }
+            lineCount += 1
+            glyphIndex = NSMaxRange(lineRange)
+        }
+
+        Self.userLineCountCache.setObject(NSNumber(value: lineCount), forKey: key)
+        return lineCount
     }
 
     // MARK: - Assistant
