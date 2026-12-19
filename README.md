@@ -2,7 +2,7 @@
 
 一个只面向 DeepSeek API 的轻量 iOS 聊天客户端：输入自己的 DeepSeek API Key，即可与 DeepSeek 对话，随时切换 **4.1 Flash / 4 Pro**，自由开关 **联网搜索** 与 **深度思考**；支持修改消息、重新生成回复并在多个版本间自由切换，查看每轮 token 与预估人民币费用，以及跟随系统 / 浅色 / 深色三种界面外观。
 
-- 当前版本：**1.3.0**（工程 build 5）
+- 当前版本：**1.4.0**（工程 build 6）
 - 最低系统：**iOS 14.0**（arm64，iPhone）
 - 无第三方依赖、无统计、无广告、无自带服务端
 - 原生 SwiftUI / UIKit，面向老设备做了流式渲染与内存优化
@@ -26,8 +26,9 @@
 - **本轮用量与费用**：回复下方「本轮用量」展示该轮 token 明细，并按 DeepSeek 官方价目估算人民币费用
 - **账户余额**：设置页查询 `/user/balance`，显示币种、总余额、赠送余额与充值余额
 - **界面外观**：设置页可选跟随系统 / 浅色 / 深色，立即生效
-- **长消息折叠与键盘收起**：超长用户消息自动折叠为 12 行，气泡内提供「展开全文 / 收起」按钮；点击键盘上方的聊天区域空白处即可收起键盘
+- **长消息折叠与键盘收起**：超长用户消息折叠时，原生文本控件只接收前 11 行预览文本，完整正文不进入视图树；点击气泡内「展开全文」后才加载全文；点击键盘上方的聊天区域空白处即可收起键盘
 - **长对话分页加载**：聊天页每次只渲染当前分支最近 24 条消息；滑到顶部时自动加载更早的一页，向上翻看时再继续渲染更早历史；发送新消息或在流式回复中回到底部时自动收起到最近一页
+- **原生长文本渲染**：消息正文与 Markdown 回复使用单个 `UILabel` + `NSAttributedString` 排版（不再为每个 Markdown 块创建一个 SwiftUI `Text`），并缓存排版结果，改善老设备长回复的滚动流畅度
 - **输入与发送**：键盘的回车键只会在输入框内换行，方便编辑多行消息；发送消息只能点击输入框右侧的蓝色发送按钮
 - **本地存储**：会话（包括编辑和重新生成产生的所有历史版本）保存在 App 沙盒；API Key 优先保存在系统钥匙串
 
@@ -88,7 +89,7 @@ Xcode 16.x 仍能构建 iOS 14.0 目标：Apple DTS 在[开发者论坛](https:/
 6. 助手回答结束后会显示：
 
    - 思考过程（可展开 / 收起）
-   - Markdown 渲染的回答与代码块（代码块支持一键复制）
+   - Markdown 渲染的回答（单个原生文本视图排版；长按气泡可复制整条回答）
    - 联网搜索来源（最多显示 8 条链接）
    - 模型、联网/思考状态与总 token 数；带有可用用量数据的回复下方会出现「本轮用量」按钮
    - 「重新生成」按钮；用户消息下方有「修改」按钮；同一位置存在多个版本时显示 `‹ n/m ›` 切换箭头
@@ -122,9 +123,9 @@ Xcode 16.x 仍能构建 iOS 14.0 目标：Apple DTS 在[开发者论坛](https:/
 
 ### 长消息折叠与键盘收起
 
-- 如果单条用户消息达到 **600 字符或 8 行**（按换行计），且实际渲染高度超过 **12 行**，气泡会自动折叠为 12 行；点击气泡内的「展开全文」可查看完整内容，点击「收起」可重新折叠。
+- 如果单条用户消息达到 **600 字符或 8 行**（按换行计），且实际渲染高度超过 **12 行**，气泡会自动折叠为前 11 行预览加省略号（最多 12 行）；点击气泡内的「展开全文」可查看完整内容，点击「收起」可重新折叠。
 - 输入消息时，点击键盘上方的聊天区域、消息列表或顶部标题栏的空白处，会收起键盘。
-- 折叠状态下只对用户气泡做行数限制；展开 / 收起只改变本机显示，不会修改消息内容或对话版本，也不会额外发起 API 请求。
+- 折叠状态下气泡只接收截断后的预览文本（前 11 行 + 省略号），完整正文不会进入文本控件；展开时才把完整正文交给原生文本控件。展开 / 收起只改变本机显示，不会修改消息内容或对话版本，也不会额外发起 API 请求。
 
 ### 每轮用量与费用
 
@@ -200,6 +201,7 @@ DeepChat-iOS/
 │   │       ├── Composer.swift
 │   │       ├── MessageRow.swift
 │   │       ├── MarkdownView.swift
+│   │       ├── NativeAttributedText.swift # 原生 UILabel / NSAttributedString 渲染
 │   │       └── SmallViews.swift
 │   └── Resources/
 │       ├── Info.plist
@@ -262,18 +264,19 @@ DeepChat-iOS/
 - 只用 iOS 14 已有的 SwiftUI / UIKit API（`NavigationView`、`LazyVStack`、`Menu`、`InsetGroupedListStyle`、`sheet(item:)`、`SegmentedPickerStyle`、`onChange` 单参数闭包等）
 - 等宽数字使用 iOS 13+ 的 `Font.monospacedDigit()`，不使用 iOS 15 才提供的 `Text.monospacedDigit()`
 - 未使用 `.foregroundStyle`、`.tint`、`.task`、`.searchable`、`.textSelection`、`.presentationDetents`、`@FocusState` 等 iOS 15+ 接口
+- 长文本与 Markdown 用 UIKit `UILabel` + `NSAttributedString`（`NSLayoutManager` / `NSTextStorage` 均为 iOS 7+ API）排版，不依赖 iOS 15 才有的 TextKit 2 或 SwiftUI 富文本接口
 - `Info.plist` 面向 SwiftUI `@main` 生命周期，包含最小 `UIApplicationSceneManifest`，不设置 ATS 例外（只访问 HTTPS）
 
 ### 性能考虑（老设备）
 
 - SwiftUI `LazyVStack` 按需渲染消息；聊天页进一步按最近 24 条消息分页，只把当前窗口放进视图树，屏幕外较远的消息不参与渲染。向上滚到顶部会自动加载更早一页并保持当前阅读位置；发送新消息或流式回到底部时自动收起到最近一页
 - `Conversation.messages` 通过节点字典一次遍历当前活动分支（O(n)），避免在长对话、流式刷新时反复扫描整棵消息树
-- 流式阶段以纯文本显示，结束后才启用完整的 Markdown 解析和代码块 / 链接视图
-- Markdown 解析结果按文本用 `NSCache` 缓存（最多 200 条 / 约 2 MB），行内正则表达式复用，滚动或界面刷新时不会重复解析同一条消息
-- 思考过程在流式阶段只显示最后 2000 个字符，完成后完整内容可展开
+- 消息正文不再由多个 SwiftUI `Text` 拼装：一条完成的 Markdown 回复会先转成**一个** `NSAttributedString`，交给一个 `UILabel` 用 TextKit 排版与绘制；不再为每个段落 / 列表 / 代码块创建子视图，也不再嵌套横向 `ScrollView`。流式阶段仍用单个原生文本控件显示纯文本，结束后切换为完整 Markdown
+- Markdown 渲染结果按「消息 id + 浅色/深色」用 `NSCache` 缓存（每种配色最多 80 条、约 6 MB），滚动和界面刷新不会重复解析、重建同一条消息的富文本
+- 思考过程在流式阶段只显示最后 2000 个字符，完成后完整内容可展开；思考区也使用原生文本控件
+- 超长用户消息的折叠是“真正的截断”：首次测量最多只排前 13 行，预计算「前 11 行 + …」，折叠时只把这个预览字符串交给 `UILabel`，完整正文不会进入文本控件；展开时才显示全文。测量结果和预览富文本均按消息 id 缓存
 - UI 更新按 60ms 节流；重试 / 切换会话时不会滚动动画
 - 编辑和重新生成只向消息树追加节点并切换活动指针，不复制或重建整段历史；费用在打开「本轮用量」时按需计算
-- 超长用户消息折叠为 12 行，行数测量结果按消息缓存，避免流式更新时反复排版
 - 编辑弹窗使用原生 `TextEditor`；旧的线性会话无需用户操作即可在加载时迁移
 
 ## 常见问题
@@ -323,11 +326,11 @@ node tools/gen-xcodeproj.mjs
 
 本地环境没有 Swift 编译器，因此只做了静态校验：
 
-- Xcode 工程生成器和 pbxproj OpenStep 解析校验通过（22 个 Swift 文件、24 个文件引用；MARKETING_VERSION 1.3.0、CURRENT_PROJECT_VERSION 5、iOS 14.0）
+- Xcode 工程生成器和 pbxproj OpenStep 解析校验通过（23 个 Swift 文件、25 个文件引用；MARKETING_VERSION 1.4.0、CURRENT_PROJECT_VERSION 6、iOS 14.0）
 - Info.plist、两个 `Contents.json` 解析通过
 - 9 个 App 图标尺寸、RGB 不透明、文件齐全
-- 所有 22 个 Swift 文件通过 tree-sitter 语法解析（不能替代 Xcode 类型检查）
-- 另做了一轮 iOS 14 API 审查：等宽数字改用 `Font.monospacedDigit()`（iOS 13+），未使用 `Text.monospacedDigit()` 等 iOS 15+ 接口
+- 所有 23 个 Swift 文件通过 tree-sitter 语法解析（不能替代 Xcode 类型检查）
+- 另做了一轮 iOS 14 API 审查：等宽数字改用 `Font.monospacedDigit()`（iOS 13+），未使用 `Text.monospacedDigit()` 等 iOS 15+ 接口；原生文本渲染使用 TextKit 1（`NSTextStorage` / `NSLayoutManager` / `NSTextContainer`，均为 iOS 7+ API），没有使用 TextKit 2 或 SwiftUI 的 iOS 15+ 富文本接口
 - GitHub Actions 的 YAML 为人工检查（本机无 YAML 解析器）
 
 **未在真机或模拟器运行过，也未实际编译出 IPA。** 首次在 Xcode / Actions 中构建时，请留意编译日志。

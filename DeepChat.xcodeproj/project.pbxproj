@@ -22,6 +22,7 @@
 		3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA33912F9F3D4828C66B66FC /* Composer.swift */; };
 		BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059448C9689C7DC61BB86086 /* MarkdownView.swift */; };
 		506E2AB6B01F1E4A28DECC15 /* MessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A31627348D05579779397E /* MessageRow.swift */; };
+		00025DADEE30BE438C0EEF02 /* NativeAttributedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D837305F19A178F84694042E /* NativeAttributedText.swift */; };
 		D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62A1F6276768D0F54F047DA4 /* SmallViews.swift */; };
 		B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CF9EF7082278DF174FFF6E /* ChatView.swift */; };
 		FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */; };
@@ -49,6 +50,7 @@
 		DA33912F9F3D4828C66B66FC /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
 		059448C9689C7DC61BB86086 /* MarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownView.swift; sourceTree = "<group>"; };
 		B6A31627348D05579779397E /* MessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageRow.swift; sourceTree = "<group>"; };
+		D837305F19A178F84694042E /* NativeAttributedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAttributedText.swift; sourceTree = "<group>"; };
 		62A1F6276768D0F54F047DA4 /* SmallViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallViews.swift; sourceTree = "<group>"; };
 		83CF9EF7082278DF174FFF6E /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		FCDB568020AB39EF2EBE73D9 /* ConversationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationListView.swift; sourceTree = "<group>"; };
@@ -169,6 +171,7 @@
 				DA33912F9F3D4828C66B66FC,
 				059448C9689C7DC61BB86086,
 				B6A31627348D05579779397E,
+				D837305F19A178F84694042E,
 				62A1F6276768D0F54F047DA4,
 			);
 			path = Components;
@@ -265,6 +268,7 @@
 				3A2552C592FD6DCED08E69B2 /* Composer.swift in Sources */,
 				BB768C46E81400FAE96BA5C3 /* MarkdownView.swift in Sources */,
 				506E2AB6B01F1E4A28DECC15 /* MessageRow.swift in Sources */,
+				00025DADEE30BE438C0EEF02 /* NativeAttributedText.swift in Sources */,
 				D4D0543F5AF200E534EFA7B5 /* SmallViews.swift in Sources */,
 				B169FE4F50E6EEF4C565FC7A /* ChatView.swift in Sources */,
 				FF1E58F439927D296A2D0100 /* ConversationListView.swift in Sources */,
@@ -386,7 +390,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
@@ -395,7 +399,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -408,7 +412,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "DeepChat/Resources/Info.plist";
@@ -417,7 +421,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.0;
+				MARKETING_VERSION = 1.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.deepchat.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

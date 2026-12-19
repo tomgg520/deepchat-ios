@@ -198,92 +198,20 @@ private final class MarkdownBlockCacheEntry {
 
 struct MarkdownView: View {
     let text: String
+    let maxWidth: CGFloat
+    let cacheKey: String
+
     @Environment(\.colorScheme) private var scheme
 
-    /// Parsing is independent of the color scheme, so a parsed message can be
-    /// reused across SwiftUI re-renders while scrolling or typing.
-    private static let blockCache: NSCache<NSString, MarkdownBlockCacheEntry> = {
-        let cache = NSCache<NSString, MarkdownBlockCacheEntry>()
-        cache.countLimit = 200
-        cache.totalCostLimit = 2_000_000
-        return cache
-    }()
-
-    private var blocks: [MarkdownBlock] {
-        let key = text as NSString
-        if let cached = Self.blockCache.object(forKey: key) {
-            return cached.blocks
-        }
-        let parsed = MarkdownParser.parse(text)
-        Self.blockCache.setObject(MarkdownBlockCacheEntry(parsed), forKey: key, cost: text.utf16.count)
-        return parsed
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(blocks) { block in
-                blockView(block)
-            }
-        }
+        NativeAttributedLabel(
+            attributedText: MarkdownTextRenderer.markdown(text, cacheKey: cacheKey, scheme: scheme),
+            numberOfLines: 0,
+            maxWidth: maxWidth,
+            textAlignment: .left
+        )
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private func blockView(_ block: MarkdownBlock) -> some View {
-        switch block.kind {
-        case .paragraph(let content):
-            MarkdownInline.render(content)
-                .font(.system(size: 16))
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-
-        case .heading(let level, let content):
-            MarkdownInline.render(content)
-                .font(.system(size: level <= 1 ? 20 : (level == 2 ? 18 : 16), weight: .semibold))
-                .padding(.top, 2)
-
-        case .bullet(let content):
-            HStack(alignment: .top, spacing: 8) {
-                Text("•")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Theme.accent)
-                    .padding(.top, 1)
-                MarkdownInline.render(content)
-                    .font(.system(size: 16))
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-        case .numbered(let number, let content):
-            HStack(alignment: .top, spacing: 8) {
-                Text("\(number).")
-                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                    .foregroundColor(Theme.accent)
-                    .padding(.top, 3)
-                MarkdownInline.render(content)
-                    .font(.system(size: 16))
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-        case .quote(let content):
-            HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(Theme.accent.opacity(0.55))
-                    .frame(width: 3)
-                MarkdownInline.render(content)
-                    .font(.system(size: 15))
-                    .foregroundColor(Theme.subtleText(scheme))
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-        case .code(let language, let content):
-            CodeBlockView(code: content, language: language)
-
-        case .divider:
-            Divider().padding(.vertical, 2)
-        }
     }
 }
 

@@ -16,12 +16,6 @@ struct MessageRow: View {
     @State private var isReasoningExpanded: Bool
     @State private var isUserMessageExpanded = false
 
-    private static let collapseCharacterThreshold = 600
-    private static let collapseExplicitLineThreshold = 8
-    private static let collapsedLineLimit = 12
-    private static let userTextHorizontalChrome: CGFloat = 112
-    private static let userLineCountCache = NSCache<NSString, NSNumber>()
-
     init(message: ChatMessage,
          versionInfo: MessageVersionInfo?,
          isInteractionDisabled: Bool,
@@ -59,19 +53,35 @@ struct MessageRow: View {
     // MARK: - User
 
     private var userRow: some View {
+        let layout = UserMessageTextLayout.layout(messageID: message.id, content: message.content)
+        let isCollapsed = layout.isCollapsible && !isUserMessageExpanded
+        let displayText = isCollapsed ? layout.collapsedPreview : message.content
+        let stateKey = isCollapsed ? "c" : "e"
+        let attributedText = UserMessageTextLayout.attributed(
+            text: displayText,
+            cacheKey: "\(message.id.uuidString)-\(stateKey)"
+        )
+        return userRowContent(layout: layout, isCollapsed: isCollapsed, attributedText: attributedText)
+    }
+
+    private func userRowContent(
+        layout: UserMessageLayoutInfo,
+        isCollapsed: Bool,
+        attributedText: NSAttributedString
+    ) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Spacer(minLength: 44)
             VStack(alignment: .trailing, spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(message.content)
-                        .font(.system(size: 16))
-                        .foregroundColor(.white)
-                        .lineSpacing(4)
-                        .lineLimit(shouldCollapseUserText && !isUserMessageExpanded ? Self.collapsedLineLimit : nil)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
+                    NativeAttributedLabel(
+                        attributedText: attributedText,
+                        numberOfLines: isCollapsed ? UserMessageTextLayout.collapsedLineLimit : 0,
+                        maxWidth: UserMessageTextLayout.width,
+                        textAlignment: .left
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    if shouldCollapseUserText {
+                    if layout.isCollapsible {
                         Button(action: toggleUserMessageExpansion) {
                             HStack(spacing: 4) {
                                 Text(isUserMessageExpanded ? "收起" : "展开全文")
@@ -115,70 +125,9 @@ struct MessageRow: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
-    private var shouldCollapseUserText: Bool {
-        let content = message.content
-        let explicitLineCount = content.components(separatedBy: .newlines).count
-        guard content.count >= Self.collapseCharacterThreshold ||
-              explicitLineCount >= Self.collapseExplicitLineThreshold else {
-            return false
-        }
-        return renderedUserLineCount() > Self.collapsedLineLimit
-    }
-
     private func toggleUserMessageExpansion() {
         Haptics.light()
         isUserMessageExpanded.toggle()
-    }
-
-    /// Counts the lines the user bubble would render on this screen width.
-    /// Long-message rows are cached so streaming updates do not re-layout them repeatedly.
-    private func renderedUserLineCount() -> Int {
-        let content = message.content
-        let width = max(UIScreen.main.bounds.width - Self.userTextHorizontalChrome, 80)
-        let key = "\(message.id.uuidString)-\(Int(width))-\(content.hashValue)" as NSString
-
-        if let cached = Self.userLineCountCache.object(forKey: key) {
-            return cached.intValue
-        }
-
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 4
-        paragraph.lineBreakMode = .byWordWrapping
-        let attributed = NSAttributedString(
-            string: content,
-            attributes: [
-                .font: UIFont.systemFont(ofSize: 16),
-                .paragraphStyle: paragraph
-            ]
-        )
-
-        let storage = NSTextStorage(attributedString: attributed)
-        let layoutManager = NSLayoutManager()
-        let container = NSTextContainer(
-            size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
-        )
-        container.lineFragmentPadding = 0
-        container.maximumNumberOfLines = 0
-        container.lineBreakMode = .byWordWrapping
-        layoutManager.addTextContainer(container)
-        storage.addLayoutManager(layoutManager)
-        layoutManager.ensureLayout(for: container)
-
-        let glyphRange = layoutManager.glyphRange(for: container)
-        let glyphEnd = NSMaxRange(glyphRange)
-        var glyphIndex = glyphRange.location
-        var lineCount = 0
-
-        while glyphIndex < glyphEnd {
-            var lineRange = NSRange(location: 0, length: 0)
-            layoutManager.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: &lineRange)
-            if lineRange.length == 0 { break }
-            lineCount += 1
-            glyphIndex = NSMaxRange(lineRange)
-        }
-
-        Self.userLineCountCache.setObject(NSNumber(value: lineCount), forKey: key)
-        return lineCount
     }
 
     // MARK: - Assistant
@@ -192,13 +141,17 @@ struct MessageRow: View {
             if !message.content.isEmpty {
                 Group {
                     if message.isStreaming {
-                        Text(message.content)
-                            .font(.system(size: 16))
-                            .foregroundColor(Theme.textPrimary(scheme))
-                            .lineSpacing(5)
-                            .fixedSize(horizontal: false, vertical: true)
+                        NativeAttributedLabel(
+                            attributedText: MarkdownTextRenderer.assistantStreamingText(message.content, scheme: scheme),
+                            numberOfLines: 0,
+                            maxWidth: assistantTextWidth,
+                            textAlignment: .left
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        MarkdownView(text: message.content)
+                        MarkdownView(text: message.content,
+                                     maxWidth: assistantTextWidth,
+                                     cacheKey: message.id.uuidString)
                     }
                 }
                 .contextMenu {
@@ -262,6 +215,14 @@ struct MessageRow: View {
         }
     }
 
+    private var assistantTextWidth: CGFloat {
+        max(UIScreen.main.bounds.width - 32, 120)
+    }
+
+    private var reasoningTextWidth: CGFloat {
+        max(UIScreen.main.bounds.width - 32 - 24, 80)
+    }
+
     private var displayedReasoning: String {
         let full = message.displayReasoning
         guard message.isStreaming, full.count > 2000 else { return full }
@@ -293,13 +254,15 @@ struct MessageRow: View {
 
             if isReasoningExpanded {
                 Divider().opacity(0.4).padding(.horizontal, 12)
-                Text(displayedReasoning)
-                    .font(.system(size: 13.5))
-                    .lineSpacing(4)
-                    .foregroundColor(Theme.subtleText(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                NativeAttributedLabel(
+                    attributedText: MarkdownTextRenderer.reasoningText(displayedReasoning, scheme: scheme),
+                    numberOfLines: 0,
+                    maxWidth: reasoningTextWidth,
+                    textAlignment: .left
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
             }
         }
         .background(Theme.surfaceAlt(scheme))
@@ -500,5 +463,143 @@ private struct VersionSwitcher: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("消息版本 \(info.index)，共 \(info.total) 个"))
+    }
+}
+
+// MARK: - Long user message layout
+
+struct UserMessageLayoutInfo {
+    let isCollapsible: Bool
+    let collapsedPreview: String
+}
+
+private final class UserMessageLayoutBox {
+    let info: UserMessageLayoutInfo
+
+    init(_ info: UserMessageLayoutInfo) {
+        self.info = info
+    }
+}
+
+enum UserMessageTextLayout {
+    static let collapsedLineLimit = 12
+    private static let collapseCharacterThreshold = 600
+    private static let collapseExplicitLineThreshold = 8
+    private static let previewLineCount = 11
+
+    static var width: CGFloat {
+        max(UIScreen.main.bounds.width - 112, 80)
+    }
+
+    private static let layoutCache: NSCache<NSString, UserMessageLayoutBox> = {
+        let cache = NSCache<NSString, UserMessageLayoutBox>()
+        cache.countLimit = 120
+        cache.totalCostLimit = 2_000_000
+        return cache
+    }()
+
+    private static let attributedCache: NSCache<NSString, NSAttributedString> = {
+        let cache = NSCache<NSString, NSAttributedString>()
+        cache.countLimit = 80
+        cache.totalCostLimit = 2_000_000
+        return cache
+    }()
+
+    static func layout(messageID: UUID, content: String) -> UserMessageLayoutInfo {
+        let width = self.width
+        let key = "\(messageID.uuidString)-\(Int(width))" as NSString
+        if let cached = layoutCache.object(forKey: key) {
+            return cached.info
+        }
+
+        let info = computeLayout(content: content, width: width)
+        layoutCache.setObject(UserMessageLayoutBox(info), forKey: key, cost: max(content.utf16.count, 1))
+        return info
+    }
+
+    static func attributed(text: String, cacheKey: String) -> NSAttributedString {
+        let key = cacheKey as NSString
+        if let cached = attributedCache.object(forKey: key) {
+            return cached
+        }
+
+        let attributed = MarkdownTextRenderer.userText(text)
+        attributedCache.setObject(attributed, forKey: key, cost: max(text.utf16.count, 1) * 2)
+        return attributed
+    }
+
+    private static func computeLayout(content: String, width: CGFloat) -> UserMessageLayoutInfo {
+        let explicitLineCount = content.components(separatedBy: .newlines).count
+        guard content.count >= collapseCharacterThreshold ||
+              explicitLineCount >= collapseExplicitLineThreshold else {
+            return UserMessageLayoutInfo(isCollapsible: false, collapsedPreview: content)
+        }
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 4
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributed = NSAttributedString(
+            string: content,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 16),
+                .paragraphStyle: paragraph
+            ]
+        )
+
+        let storage = NSTextStorage(attributedString: attributed)
+        let layoutManager = NSLayoutManager()
+        let container = NSTextContainer(
+            size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        )
+        container.lineFragmentPadding = 0
+        // Only the first 13 lines are needed to decide whether the bubble is
+        // taller than the 12-line limit and to build the collapsed preview.
+        container.maximumNumberOfLines = 13
+        container.lineBreakMode = .byWordWrapping
+        layoutManager.addTextContainer(container)
+        storage.addLayoutManager(layoutManager)
+        layoutManager.ensureLayout(for: container)
+
+        let glyphRange = layoutManager.glyphRange(for: container)
+        let glyphEnd = NSMaxRange(glyphRange)
+        var glyphIndex = glyphRange.location
+        var lineCount = 0
+        var previewEndGlyph = glyphEnd
+
+        while glyphIndex < glyphEnd {
+            var lineRange = NSRange(location: 0, length: 0)
+            layoutManager.lineFragmentRect(forGlyphAt: glyphIndex, effectiveRange: &lineRange)
+            if lineRange.length == 0 { break }
+            lineCount += 1
+            if lineCount == previewLineCount {
+                previewEndGlyph = NSMaxRange(lineRange)
+            }
+            glyphIndex = NSMaxRange(lineRange)
+        }
+
+        guard lineCount > collapsedLineLimit else {
+            return UserMessageLayoutInfo(isCollapsible: false, collapsedPreview: content)
+        }
+
+        let previewGlyphRange = NSRange(
+            location: glyphRange.location,
+            length: max(previewEndGlyph - glyphRange.location, 0)
+        )
+        let previewCharacterRange = layoutManager.characterRange(
+            forGlyphRange: previewGlyphRange,
+            actualGlyphRange: nil
+        )
+        let source = content as NSString
+        let previewLimit = min(
+            previewCharacterRange.location + previewCharacterRange.length,
+            source.length
+        )
+        var preview = source.substring(to: previewLimit)
+        while let last = preview.last, last.isWhitespace {
+            preview.removeLast()
+        }
+        preview += "…"
+
+        return UserMessageLayoutInfo(isCollapsible: true, collapsedPreview: preview)
     }
 }
