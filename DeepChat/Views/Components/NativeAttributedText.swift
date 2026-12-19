@@ -52,6 +52,75 @@ struct NativeAttributedLabel: UIViewRepresentable {
     }
 }
 
+/// A self-sizing, selectable native text view for completed messages.
+///
+/// `UILabel` can draw attributed text efficiently but does not support text
+/// selection. Using a non-editable, non-scrolling `UITextView` lets UIKit's
+/// own selection gestures and copy menu handle partial selection on iOS 14,
+/// while still rendering the whole message as one attributed string.
+struct NativeSelectableTextView: UIViewRepresentable {
+    let attributedText: NSAttributedString
+    let maxWidth: CGFloat
+    var textAlignment: NSTextAlignment = .left
+
+    func makeUIView(context: Context) -> SelfSizingTextView {
+        let view = SelfSizingTextView()
+        view.backgroundColor = .clear
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.showsVerticalScrollIndicator = false
+        view.showsHorizontalScrollIndicator = false
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainer.widthTracksTextView = true
+        view.textContainer.maximumNumberOfLines = 0
+        view.textContainer.lineBreakMode = .byWordWrapping
+        view.textAlignment = textAlignment
+        view.dataDetectorTypes = []
+        view.adjustsFontForContentSizeCategory = false
+        view.setContentCompressionResistancePriority(.required, for: .vertical)
+        view.setContentHuggingPriority(.required, for: .vertical)
+        view.setContentHuggingPriority(.required, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.measurementWidth = maxWidth
+        return view
+    }
+
+    func updateUIView(_ view: SelfSizingTextView, context: Context) {
+        view.measurementWidth = maxWidth
+
+        if view.textAlignment != textAlignment {
+            view.textAlignment = textAlignment
+        }
+
+        if view.attributedText == nil || !view.attributedText!.isEqual(to: attributedText) {
+            view.attributedText = attributedText
+            view.invalidateIntrinsicContentSize()
+        }
+    }
+}
+
+final class SelfSizingTextView: UITextView {
+    var measurementWidth: CGFloat = 0 {
+        didSet {
+            if abs(oldValue - measurementWidth) > 0.5 {
+                invalidateIntrinsicContentSize()
+            }
+        }
+    }
+
+    override var intrinsicContentSize: CGSize {
+        guard measurementWidth > 0 else {
+            return CGSize(width: UIView.noIntrinsicMetric, height: 0)
+        }
+        let fitting = sizeThatFits(
+            CGSize(width: measurementWidth, height: CGFloat.greatestFiniteMagnitude)
+        )
+        return CGSize(width: UIView.noIntrinsicMetric, height: ceil(fitting.height))
+    }
+}
+
 enum MarkdownTextRenderer {
     private static let accent = UIColor(red: 0.30, green: 0.42, blue: 1.00, alpha: 1.00)
 

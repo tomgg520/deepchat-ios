@@ -74,9 +74,8 @@ struct MessageRow: View {
             Spacer(minLength: 44)
             VStack(alignment: .trailing, spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
-                    NativeAttributedLabel(
+                    NativeSelectableTextView(
                         attributedText: attributedText,
-                        numberOfLines: isCollapsed ? UserMessageTextLayout.collapsedLineLimit : 0,
                         maxWidth: layout.contentWidth,
                         textAlignment: .left
                     )
@@ -104,11 +103,6 @@ struct MessageRow: View {
                 .padding(.vertical, 10)
                 .background(Theme.bubbleGradient)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .contextMenu {
-                    Button(action: copyContent) {
-                        Label("复制", systemImage: "doc.on.doc")
-                    }
-                }
 
                 HStack(spacing: 6) {
                     if let info = versionInfo, info.total > 1 {
@@ -154,11 +148,6 @@ struct MessageRow: View {
                         MarkdownView(text: message.content,
                                      maxWidth: assistantTextWidth,
                                      cacheKey: message.id.uuidString)
-                    }
-                }
-                .contextMenu {
-                    Button(action: copyContent) {
-                        Label("复制", systemImage: "doc.on.doc")
                     }
                 }
             }
@@ -361,12 +350,6 @@ struct MessageRow: View {
         }
         .font(.system(size: 11))
         .foregroundColor(Theme.subtleText(scheme))
-    }
-
-    private func copyContent() {
-        guard !message.content.isEmpty else { return }
-        UIPasteboard.general.string = message.content
-        Haptics.light()
     }
 }
 

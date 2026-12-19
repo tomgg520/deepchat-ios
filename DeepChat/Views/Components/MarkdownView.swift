@@ -204,9 +204,8 @@ struct MarkdownView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        NativeAttributedLabel(
+        NativeSelectableTextView(
             attributedText: MarkdownTextRenderer.markdown(text, cacheKey: cacheKey, scheme: scheme),
-            numberOfLines: 0,
             maxWidth: maxWidth,
             textAlignment: .left
         )
