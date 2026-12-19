@@ -69,6 +69,12 @@ struct NativeSelectableTextView: UIViewRepresentable {
         view.isEditable = false
         view.isSelectable = true
         view.isScrollEnabled = false
+        // UITextView 自身也是 UIScrollView。即使关闭了滚动，也显式关闭它的
+        // 平移手势和文本拖拽，避免和外层聊天 ScrollView 的原生滑动抢触摸；
+        // 长按选字、拖动选区手柄和复制菜单不受影响。
+        view.isMultipleTouchEnabled = false
+        view.panGestureRecognizer.isEnabled = false
+        view.textDragInteraction?.isEnabled = false
         view.showsVerticalScrollIndicator = false
         view.showsHorizontalScrollIndicator = false
         view.textContainerInset = .zero

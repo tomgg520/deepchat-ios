@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 private enum ChatSheet: Identifiable {
     case settings
@@ -32,6 +33,9 @@ private struct ChatBottomDistanceKey: PreferenceKey {
 private final class ChatScrollMetrics {
     var distanceToBottom: CGFloat = .greatestFiniteMagnitude
     var isBottomScrollScheduled = false
+    /// 首次/切换会话时，等滚动到底部并稳定后才允许根据“滑回底部”恢复自动跟随，
+    /// 避免初始布局阶段的距离事件被误当成用户回到底部。
+    var isFollowControlArmed = false
 }
 
 struct ChatView: View {
@@ -54,10 +58,10 @@ struct ChatView: View {
     /// 切换 / 首次显示对话时，先隐藏列表，等滚动到底部后再显示，避免先闪现顶部再跳到底部。
     @State private var isWindowPositioned = false
 
-    // 生成时只有用户仍在底部才自动跟随新文字；用户上滑阅读历史时暂停跟随。
+    // 生成时只有用户仍在底部才自动跟随新文字；用户开始拖动列表时立即暂停跟随。
+    // 滑回底部附近时恢复；绝不在列表上添加自定义 DragGesture 与原生滑动抢触摸。
     private static let bottomFollowThreshold: CGFloat = 48
     @State private var autoFollowOutput = true
-    @State private var isUserDragging = false
     @State private var scrollMetrics = ChatScrollMetrics()
 
     private var alertBinding: Binding<Bool> {
@@ -286,6 +290,17 @@ struct ChatView: View {
                                     )
                                 }
                             )
+                            .background(
+                                ScrollPanObserver(
+                                    onDragBegan: {
+                                        pauseAutoFollowForUserScroll()
+                                    },
+                                    onDragEnded: {
+                                        resumeAutoFollowAfterUserScroll()
+                                    }
+                                )
+                                .frame(width: 1, height: 1)
+                            )
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
@@ -307,6 +322,7 @@ struct ChatView: View {
                     // 离开消息列表（例如切换到空对话）时取消未完成的定位，防止状态残留。
                     windowGeneration += 1
                     isWindowPositioned = false
+                    scrollMetrics.isFollowControlArmed = false
                 }
                 .opacity(contentReady ? 1 : 0)
                 .allowsHitTesting(contentReady)
@@ -315,11 +331,6 @@ struct ChatView: View {
                     TapGesture().onEnded {
                         hideKeyboard()
                     }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged(handleDragChanged)
-                        .onEnded(handleDragEnded)
                 )
                 .onPreferenceChange(ChatBottomDistanceKey.self) { distance in
                     updateBottomDistance(distance)
@@ -493,9 +504,9 @@ struct ChatView: View {
         isLoadingEarlier = false
         isWindowPositioned = false
         autoFollowOutput = true
-        isUserDragging = false
         scrollMetrics.distanceToBottom = .greatestFiniteMagnitude
         scrollMetrics.isBottomScrollScheduled = false
+        scrollMetrics.isFollowControlArmed = false
 
         DispatchQueue.main.async {
             guard windowGeneration == generation, store.current.id == conversationID else { return }
@@ -510,6 +521,7 @@ struct ChatView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 guard windowGeneration == generation, store.current.id == conversationID else { return }
                 canLoadEarlier = true
+                scrollMetrics.isFollowControlArmed = true
             }
         }
     }
@@ -585,30 +597,114 @@ struct ChatView: View {
         let previous = scrollMetrics.distanceToBottom
         scrollMetrics.distanceToBottom = distance
 
-        // 用户向上拖动后，即使只移动了一小段，也不要自动跟回底部；
-        // 只有当距离在减少（滑回底部）或首次定位时，才恢复跟随。
-        guard !isUserDragging,
-              !autoFollowOutput,
+        // 暂停自动跟随即由原生 ScrollView 的拖拽开始事件完成（见 ScrollPanObserver），
+        // 这里只负责在用户滑回底部附近时恢复。定位完成前不判断，避免初始大距离误判。
+        guard isWindowPositioned,
+              scrollMetrics.isFollowControlArmed,
+              windowConversationID == store.current.id else { return }
+
+        guard !autoFollowOutput,
               distance <= Self.bottomFollowThreshold,
               previous == .greatestFiniteMagnitude || distance < previous - 0.5 else { return }
         autoFollowOutput = true
     }
 
-    private func handleDragChanged(_ value: DragGesture.Value) {
-        guard !isUserDragging, abs(value.translation.height) > 2 else { return }
-        isUserDragging = true
-        autoFollowOutput = false
+    /// 由 ScrollPanObserver 在用户触摸并拖动聊天列表时调用，立即暂停自动跟随，
+    /// 不拦截也不取消原生 ScrollView 的平移手势。
+    private func pauseAutoFollowForUserScroll() {
+        guard isWindowPositioned,
+              windowConversationID == store.current.id else { return }
+        if autoFollowOutput {
+            autoFollowOutput = false
+        }
     }
 
-    private func handleDragEnded(_ value: DragGesture.Value) {
-        guard isUserDragging else { return }
-        isUserDragging = false
-
-        // 手指向上移动（translation.height < 0）表示朝最新消息滚动；
-        // 只有朝底部滚动并停在底部附近时才恢复自动跟随。
-        if value.translation.height <= 2,
-           scrollMetrics.distanceToBottom <= Self.bottomFollowThreshold {
+    /// 用户手指离开列表时调用；只有停留在底部附近才恢复自动跟随。
+    private func resumeAutoFollowAfterUserScroll() {
+        guard isWindowPositioned,
+              windowConversationID == store.current.id,
+              scrollMetrics.distanceToBottom <= Self.bottomFollowThreshold else { return }
+        if !autoFollowOutput {
             autoFollowOutput = true
+        }
+    }
+}
+
+/// 只读取原生 `UIScrollView` 的平移手势状态，用来暂停/恢复自动跟随。
+///
+/// 注意：这里不是新增手势识别器，而是给 ScrollView 自己的 `panGestureRecognizer`
+/// 增加一个 target。它不会参与手势竞争，也不会拦截触摸，因此不会出现
+/// SwiftUI `DragGesture` 在 iOS 14 上把列表滑动卡住的问题。
+private struct ScrollPanObserver: UIViewRepresentable {
+    let onDragBegan: () -> Void
+    let onDragEnded: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onDragBegan: onDragBegan, onDragEnded: onDragEnded)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        DispatchQueue.main.async {
+            context.coordinator.attach(from: view)
+        }
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onDragBegan = onDragBegan
+        context.coordinator.onDragEnded = onDragEnded
+        DispatchQueue.main.async {
+            context.coordinator.attach(from: uiView)
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var onDragBegan: () -> Void
+        var onDragEnded: () -> Void
+        private weak var attachedScrollView: UIScrollView?
+
+        init(onDragBegan: @escaping () -> Void, onDragEnded: @escaping () -> Void) {
+            self.onDragBegan = onDragBegan
+            self.onDragEnded = onDragEnded
+        }
+
+        deinit {
+            attachedScrollView?.panGestureRecognizer.removeTarget(
+                self,
+                action: #selector(handlePan(_:))
+            )
+        }
+
+        func attach(from view: UIView) {
+            guard attachedScrollView == nil else { return }
+
+            var ancestor = view.superview
+            while let current = ancestor {
+                if let scrollView = current as? UIScrollView {
+                    scrollView.panGestureRecognizer.addTarget(
+                        self,
+                        action: #selector(handlePan(_:))
+                    )
+                    attachedScrollView = scrollView
+                    return
+                }
+                ancestor = current.superview
+            }
+        }
+
+        @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
+            switch gesture.state {
+            case .began:
+                // 同步暂停自动跟随，确保流式刷新不会在拖动开始后的下一帧
+                // 把列表重新拉回底部。这里没有引用 Coordinator，自身销毁也不影响调用。
+                onDragBegan()
+            case .ended, .cancelled, .failed:
+                onDragEnded()
+            default:
+                break
+            }
         }
     }
 }
