@@ -2,11 +2,10 @@ import SwiftUI
 import UIKit
 
 struct MessageRow: View {
-    @Environment(\.colorScheme) private var scheme
-
     let message: ChatMessage
     let versionInfo: MessageVersionInfo?
     let isInteractionDisabled: Bool
+    let scheme: ColorScheme
     let onEdit: () -> Void
     let onRegenerate: () -> Void
     let onShowUsage: () -> Void
@@ -19,6 +18,7 @@ struct MessageRow: View {
     init(message: ChatMessage,
          versionInfo: MessageVersionInfo?,
          isInteractionDisabled: Bool,
+         scheme: ColorScheme,
          onEdit: @escaping () -> Void,
          onRegenerate: @escaping () -> Void,
          onShowUsage: @escaping () -> Void,
@@ -27,6 +27,7 @@ struct MessageRow: View {
         self.message = message
         self.versionInfo = versionInfo
         self.isInteractionDisabled = isInteractionDisabled
+        self.scheme = scheme
         self.onEdit = onEdit
         self.onRegenerate = onRegenerate
         self.onShowUsage = onShowUsage
@@ -76,9 +77,10 @@ struct MessageRow: View {
                     NativeAttributedLabel(
                         attributedText: attributedText,
                         numberOfLines: isCollapsed ? UserMessageTextLayout.collapsedLineLimit : 0,
-                        maxWidth: UserMessageTextLayout.width,
+                        maxWidth: layout.contentWidth,
                         textAlignment: .left
                     )
+                    .frame(width: layout.contentWidth, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
 
                     if layout.isCollapsible {
@@ -471,6 +473,9 @@ private struct VersionSwitcher: View {
 struct UserMessageLayoutInfo {
     let isCollapsible: Bool
     let collapsedPreview: String
+    /// 文本自身的自然宽度（上限为气泡内可用的最大宽度），
+    /// 用于短消息让气泡贴合内容，而不是被拉满整行。
+    let contentWidth: CGFloat
 }
 
 private final class UserMessageLayoutBox {
@@ -532,7 +537,11 @@ enum UserMessageTextLayout {
         let explicitLineCount = content.components(separatedBy: .newlines).count
         guard content.count >= collapseCharacterThreshold ||
               explicitLineCount >= collapseExplicitLineThreshold else {
-            return UserMessageLayoutInfo(isCollapsible: false, collapsedPreview: content)
+            return UserMessageLayoutInfo(
+                isCollapsible: false,
+                collapsedPreview: content,
+                contentWidth: naturalWidth(for: content, maxWidth: width)
+            )
         }
 
         let paragraph = NSMutableParagraphStyle()
@@ -578,7 +587,11 @@ enum UserMessageTextLayout {
         }
 
         guard lineCount > collapsedLineLimit else {
-            return UserMessageLayoutInfo(isCollapsible: false, collapsedPreview: content)
+            return UserMessageLayoutInfo(
+                isCollapsible: false,
+                collapsedPreview: content,
+                contentWidth: width
+            )
         }
 
         let previewGlyphRange = NSRange(
@@ -600,6 +613,39 @@ enum UserMessageTextLayout {
         }
         preview += "…"
 
-        return UserMessageLayoutInfo(isCollapsible: true, collapsedPreview: preview)
+        return UserMessageLayoutInfo(
+            isCollapsible: true,
+            collapsedPreview: preview,
+            contentWidth: width
+        )
+    }
+
+    private static func naturalWidth(for content: String, maxWidth: CGFloat) -> CGFloat {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 4
+        paragraph.lineBreakMode = .byWordWrapping
+        let attributed = NSAttributedString(
+            string: content,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 16),
+                .paragraphStyle: paragraph
+            ]
+        )
+        let rect = attributed.boundingRect(
+            with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        )
+        // 加一点余量，避免中文字形在边界处被判定为需要换行。
+        return min(maxWidth, max(ceil(rect.width) + 2, 1))
+    }
+}
+
+extension MessageRow: Equatable {
+    static func == (lhs: MessageRow, rhs: MessageRow) -> Bool {
+        lhs.message == rhs.message &&
+            lhs.versionInfo == rhs.versionInfo &&
+            lhs.isInteractionDisabled == rhs.isInteractionDisabled &&
+            lhs.scheme == rhs.scheme
     }
 }

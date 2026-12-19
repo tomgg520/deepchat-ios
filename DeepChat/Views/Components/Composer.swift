@@ -27,8 +27,10 @@ struct Composer: View {
                 }
 
                 GrowingTextView(text: $text, height: $fieldHeight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: fieldHeight)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Theme.surface(scheme))
@@ -37,6 +39,7 @@ struct Composer: View {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .stroke(Theme.border(scheme), lineWidth: 1)
             )
+            .layoutPriority(1)
 
             Button(action: {
                 if isStreaming {
@@ -93,6 +96,10 @@ struct GrowingTextView: UIViewRepresentable {
         view.textContainer.lineFragmentPadding = 0
         view.textContainer.maximumNumberOfLines = 0
         view.textContainer.lineBreakMode = .byWordWrapping
+        // 让文字按输入框的宽度换行，而不是把输入框横向撑开。
+        view.textContainer.widthTracksTextView = true
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.isScrollEnabled = false
         view.showsVerticalScrollIndicator = false
         view.keyboardDismissMode = .interactive
@@ -134,7 +141,8 @@ struct GrowingTextView: UIViewRepresentable {
 
         func updateHeight(_ textView: UITextView) {
             let screenWidth = UIScreen.main.bounds.width
-            let width = textView.bounds.width > 0 ? textView.bounds.width : max(screenWidth - 110, 160)
+            // 可用宽度 = 屏幕宽度 - 页面横向 24 - 按钮 42 - 间距 8 - 输入框横向内边距 28。
+            let width = textView.bounds.width > 0 ? textView.bounds.width : max(screenWidth - 102, 160)
             let fitting = textView.sizeThatFits(CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
             let target = min(max(ceil(fitting.height), parent.minHeight), parent.maxHeight)
 

@@ -20,6 +20,20 @@ private enum ChatSheet: Identifiable {
     }
 }
 
+/// 底部标记相对滚动视口底部的距离，用来判断用户是否停留在最新消息处。
+private struct ChatBottomDistanceKey: PreferenceKey {
+    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
+    }
+}
+
+/// 不参与视图刷新的滚动状态；放在引用类型里避免拖动时每帧触发 SwiftUI 重绘。
+private final class ChatScrollMetrics {
+    var distanceToBottom: CGFloat = .greatestFiniteMagnitude
+    var isBottomScrollScheduled = false
+}
+
 struct ChatView: View {
     @EnvironmentObject private var apiKeys: APIKeyStore
     @EnvironmentObject private var settings: AppSettings
@@ -37,6 +51,14 @@ struct ChatView: View {
     @State private var windowGeneration = 0
     @State private var canLoadEarlier = false
     @State private var isLoadingEarlier = false
+    /// 切换 / 首次显示对话时，先隐藏列表，等滚动到底部后再显示，避免先闪现顶部再跳到底部。
+    @State private var isWindowPositioned = false
+
+    // 生成时只有用户仍在底部才自动跟随新文字；用户上滑阅读历史时暂停跟随。
+    private static let bottomFollowThreshold: CGFloat = 48
+    @State private var autoFollowOutput = true
+    @State private var isUserDragging = false
+    @State private var scrollMetrics = ChatScrollMetrics()
 
     private var alertBinding: Binding<Bool> {
         Binding(
@@ -209,73 +231,100 @@ struct ChatView: View {
         let start = windowStart(for: messages.count)
         let visibleMessages = start < messages.count ? Array(messages[start...]) : []
         let anchorID = start < messages.count ? messages[start].id : nil
+        let contentReady = isWindowPositioned && windowConversationID == store.current.id
 
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if start > 0,
-                       canLoadEarlier,
-                       windowConversationID == store.current.id,
-                       let earlierAnchorID = anchorID {
-                        earlierMessagesLoader(
-                            proxy: proxy,
-                            anchorID: earlierAnchorID,
-                            currentStart: start
-                        )
-                        .id("load-earlier-\(start)")
+        return GeometryReader { viewport in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if start > 0,
+                           canLoadEarlier,
+                           windowConversationID == store.current.id,
+                           let earlierAnchorID = anchorID {
+                            earlierMessagesLoader(
+                                proxy: proxy,
+                                anchorID: earlierAnchorID,
+                                currentStart: start
+                            )
+                            .id("load-earlier-\(start)")
+                        }
+
+                        ForEach(visibleMessages) { message in
+                            MessageRow(
+                                message: message,
+                                versionInfo: store.versionInfo(for: message.id),
+                                isInteractionDisabled: store.isStreaming,
+                                scheme: scheme,
+                                onEdit: {
+                                    activeSheet = .edit(messageID: message.id, originalText: message.content)
+                                },
+                                onRegenerate: {
+                                    regenerate(message)
+                                },
+                                onShowUsage: {
+                                    activeSheet = .usage(message)
+                                },
+                                onPreviousVersion: {
+                                    _ = store.selectVersion(of: message.id, direction: -1)
+                                },
+                                onNextVersion: {
+                                    _ = store.selectVersion(of: message.id, direction: 1)
+                                }
+                            )
+                            .equatable()
+                            .id(message.id)
+                        }
+
+                        Color.clear
+                            .frame(height: 1)
+                            .id("bottom")
+                            .background(
+                                GeometryReader { marker in
+                                    Color.clear.preference(
+                                        key: ChatBottomDistanceKey.self,
+                                        value: max(0, marker.frame(in: .named("chatScroll")).maxY - viewport.size.height)
+                                    )
+                                }
+                            )
                     }
-
-                    ForEach(visibleMessages) { message in
-                        MessageRow(
-                            message: message,
-                            versionInfo: store.versionInfo(for: message.id),
-                            isInteractionDisabled: store.isStreaming,
-                            onEdit: {
-                                activeSheet = .edit(messageID: message.id, originalText: message.content)
-                            },
-                            onRegenerate: {
-                                regenerate(message)
-                            },
-                            onShowUsage: {
-                                activeSheet = .usage(message)
-                            },
-                            onPreviousVersion: {
-                                _ = store.selectVersion(of: message.id, direction: -1)
-                            },
-                            onNextVersion: {
-                                _ = store.selectVersion(of: message.id, direction: 1)
-                            }
-                        )
-                        .id(message.id)
-                    }
-
-                    Color.clear
-                        .frame(height: 1)
-                        .id("bottom")
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
-            }
-            .onAppear {
-                if windowConversationID != store.current.id {
+                .coordinateSpace(name: "chatScroll")
+                .onAppear {
+                    // onAppear 也会在空对话 -> 有消息、或从空对话切回已有对话时触发；
+                    // 每次都重新定位到当前活动分支的底部。
                     prepareWindow(proxy)
-                } else {
-                    scrollToBottom(proxy)
+                }
+                .onChange(of: store.scrollTick) { _ in
+                    handleScrollTick(proxy)
+                }
+                .onChange(of: store.current.id) { _ in
+                    prepareWindow(proxy)
+                }
+                .onDisappear {
+                    // 离开消息列表（例如切换到空对话）时取消未完成的定位，防止状态残留。
+                    windowGeneration += 1
+                    isWindowPositioned = false
+                }
+                .opacity(contentReady ? 1 : 0)
+                .allowsHitTesting(contentReady)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    TapGesture().onEnded {
+                        hideKeyboard()
+                    }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 4)
+                        .onChanged(handleDragChanged)
+                        .onEnded(handleDragEnded)
+                )
+                .onPreferenceChange(ChatBottomDistanceKey.self) { distance in
+                    updateBottomDistance(distance)
                 }
             }
-            .onChange(of: store.scrollTick) { _ in
-                handleScrollTick(proxy)
-            }
-            .onChange(of: store.current.id) { _ in
-                prepareWindow(proxy)
-            }
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                TapGesture().onEnded {
-                    hideKeyboard()
-                }
-            )
         }
     }
 
@@ -372,6 +421,7 @@ struct ChatView: View {
         let key = currentKey()
         guard !key.isEmpty else { return }
 
+        autoFollowOutput = true
         input = ""
         store.send(
             text: text,
@@ -387,6 +437,7 @@ struct ChatView: View {
         let key = currentKey()
         guard !key.isEmpty else { return }
 
+        autoFollowOutput = true
         store.editUserMessage(
             messageID: messageID,
             text: text,
@@ -402,6 +453,7 @@ struct ChatView: View {
         let key = currentKey()
         guard !key.isEmpty else { return }
 
+        autoFollowOutput = true
         store.regenerate(
             messageID: message.id,
             model: settings.model,
@@ -439,10 +491,21 @@ struct ChatView: View {
         windowStartIndex = max(0, store.current.messages.count - Self.messagePageSize)
         canLoadEarlier = false
         isLoadingEarlier = false
+        isWindowPositioned = false
+        autoFollowOutput = true
+        isUserDragging = false
+        scrollMetrics.distanceToBottom = .greatestFiniteMagnitude
+        scrollMetrics.isBottomScrollScheduled = false
 
         DispatchQueue.main.async {
             guard windowGeneration == generation, store.current.id == conversationID else { return }
             proxy.scrollTo("bottom", anchor: .bottom)
+
+            // 等 SwiftUI 真正应用底部滚动后再显示列表，避免先闪现顶部内容。
+            DispatchQueue.main.async {
+                guard windowGeneration == generation, store.current.id == conversationID else { return }
+                isWindowPositioned = true
+            }
 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 guard windowGeneration == generation, store.current.id == conversationID else { return }
@@ -493,46 +556,59 @@ struct ChatView: View {
             store.scrollTargetID = nil
         }
 
-        DispatchQueue.main.async {
-            let conversationID = store.current.id
-            let tailStart = max(0, store.current.messages.count - Self.messagePageSize)
-
-            if let target = target {
-                if windowStartIndex > tailStart {
-                    windowStartIndex = tailStart
-                }
+        if let target = target {
+            DispatchQueue.main.async {
+                guard store.current.messages.contains(where: { $0.id == target }) else { return }
                 proxy.scrollTo(target, anchor: .center)
-                return
             }
+            return
+        }
 
-            guard windowConversationID == conversationID, windowStartIndex == tailStart else {
-                windowGeneration += 1
-                let generation = windowGeneration
+        // 用户正在阅读历史时不再把列表拽回底部；只有仍停留在底部才跟随新内容。
+        guard autoFollowOutput else { return }
+        scheduleBottomScroll(proxy)
+    }
 
-                windowConversationID = conversationID
-                windowStartIndex = tailStart
-                canLoadEarlier = false
-                isLoadingEarlier = false
+    private func scheduleBottomScroll(_ proxy: ScrollViewProxy) {
+        guard autoFollowOutput, !scrollMetrics.isBottomScrollScheduled else { return }
+        scrollMetrics.isBottomScrollScheduled = true
 
-                DispatchQueue.main.async {
-                    guard windowGeneration == generation, store.current.id == conversationID else { return }
-                    proxy.scrollTo("bottom", anchor: .bottom)
-
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        guard windowGeneration == generation, store.current.id == conversationID else { return }
-                        canLoadEarlier = true
-                    }
-                }
-                return
-            }
-
+        DispatchQueue.main.async {
+            scrollMetrics.isBottomScrollScheduled = false
+            guard autoFollowOutput else { return }
             proxy.scrollTo("bottom", anchor: .bottom)
         }
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        DispatchQueue.main.async {
-            proxy.scrollTo("bottom", anchor: .bottom)
+    private func updateBottomDistance(_ distance: CGFloat) {
+        guard distance.isFinite else { return }
+        let previous = scrollMetrics.distanceToBottom
+        scrollMetrics.distanceToBottom = distance
+
+        // 用户向上拖动后，即使只移动了一小段，也不要自动跟回底部；
+        // 只有当距离在减少（滑回底部）或首次定位时，才恢复跟随。
+        guard !isUserDragging,
+              !autoFollowOutput,
+              distance <= Self.bottomFollowThreshold,
+              previous == .greatestFiniteMagnitude || distance < previous - 0.5 else { return }
+        autoFollowOutput = true
+    }
+
+    private func handleDragChanged(_ value: DragGesture.Value) {
+        guard !isUserDragging, abs(value.translation.height) > 2 else { return }
+        isUserDragging = true
+        autoFollowOutput = false
+    }
+
+    private func handleDragEnded(_ value: DragGesture.Value) {
+        guard isUserDragging else { return }
+        isUserDragging = false
+
+        // 手指向上移动（translation.height < 0）表示朝最新消息滚动；
+        // 只有朝底部滚动并停在底部附近时才恢复自动跟随。
+        if value.translation.height <= 2,
+           scrollMetrics.distanceToBottom <= Self.bottomFollowThreshold {
+            autoFollowOutput = true
         }
     }
 }

@@ -455,7 +455,7 @@ final class ChatController: ObservableObject {
         guard !isStreaming else { return }
         current = Conversation.fresh()
         scrollTargetID = nil
-        scrollTick += 1
+        // 视图通过 current.id 的变化重新定位到底部，无需再触发一次 scrollTick。
     }
 
     func switchConversation(_ id: UUID) {
@@ -466,7 +466,7 @@ final class ChatController: ObservableObject {
         if current.id != id {
             current = conversation
             scrollTargetID = nil
-            scrollTick += 1
+            // 视图通过 current.id 的变化重新定位到底部，避免与 scrollTick 双触发。
         }
     }
 
@@ -479,7 +479,7 @@ final class ChatController: ObservableObject {
         if wasCurrent {
             current = conversations.first ?? Conversation.fresh()
             scrollTargetID = nil
-            scrollTick += 1
+            // 当前对话变化后由视图负责重新定位。
         }
     }
 
@@ -489,7 +489,6 @@ final class ChatController: ObservableObject {
         current = Conversation.fresh()
         scrollTargetID = nil
         ConversationStore.deleteAll()
-        scrollTick += 1
     }
 
     private func persistCurrent(touch: Bool = true) {

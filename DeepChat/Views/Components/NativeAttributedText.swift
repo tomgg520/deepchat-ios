@@ -21,6 +21,8 @@ struct NativeAttributedLabel: UIViewRepresentable {
         label.preferredMaxLayoutWidth = maxWidth
         label.setContentCompressionResistancePriority(.required, for: .vertical)
         label.setContentHuggingPriority(.required, for: .vertical)
+        // 短消息传入按文本测量的宽度时，标签应贴合该宽度，而不是被拉伸到行宽。
+        label.setContentHuggingPriority(.required, for: .horizontal)
         return label
     }
 
