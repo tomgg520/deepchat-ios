@@ -390,7 +390,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section(header: Text("关于")) {
             VStack(alignment: .leading, spacing: 10) {
-                InfoRow(label: "版本", value: "1.4.4")
+                InfoRow(label: "版本", value: "1.4.5")
                 InfoRow(label: "模型", value: "4.1 Flash / 4 Pro")
                 InfoRow(label: "系统要求", value: "iOS 14.0 及以上")
                 Text("DeepChat 直接连接 DeepSeek 官方 API。对话与 API Key 只保存在本机；联网由 DeepSeek 服务端工具完成，并在回答中标注来源。")

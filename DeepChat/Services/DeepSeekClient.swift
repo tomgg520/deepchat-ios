@@ -63,8 +63,6 @@ final class DeepSeekClient: NSObject, URLSessionDataDelegate {
     static let chatURL = URL(string: "https://api.deepseek.com/chat/completions")!
     static let balanceURL = URL(string: "https://api.deepseek.com/user/balance")!
 
-    private static let maxHistoryMessages = 60
-    private static let maxHistoryCharacters = 240_000
 
     private var session: URLSession!
     /// Guards fields touched from both the caller's thread (`start`/`cancel`)
@@ -422,22 +420,15 @@ final class DeepSeekClient: NSObject, URLSessionDataDelegate {
             return true
         }
 
-        var selected: [ChatMessage] = []
-        var characters = 0
+        // DeepSeek V4 两个模型的上下文窗口都是 1M tokens，且服务端的提示缓存
+        // 只对“从第 0 个 token 开始完全相同”的前缀生效。这里必须发送当前活动
+        // 分支的完整历史，绝不能在客户端按消息条数或字符数裁剪；否则每轮前缀
+        // 都会整体变化，导致缓存命中归零、费用上涨，并且模型会忘记对话开头。
+        // 若请求真的超过服务端的上下文上限，API 会返回明确错误而不是悄悄丢历史。
+        var selected = eligible
 
-        for message in eligible.reversed() {
-            let isNewest = selected.isEmpty
-            let cost = message.content.count + message.reasoning.count + (message.serverToolCalls?.count ?? 0)
-
-            if !isNewest && (selected.count >= maxHistoryMessages || characters + cost > maxHistoryCharacters) {
-                break
-            }
-            selected.append(message)
-            characters += cost
-        }
-
-        selected.reverse()
-
+        // 删除开头的 assistant 消息（正常情况下活动分支以 user 开头；若旧数据
+        // 以 assistant 开头，API 也要求首条 assistant 前面必须有 user/tool）。
         while let first = selected.first, first.role == .assistant {
             selected.removeFirst()
         }
