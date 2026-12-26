@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ConversationListView: View {
     @EnvironmentObject private var store: ChatController
@@ -241,10 +242,8 @@ struct ConversationListView: View {
                     .foregroundColor(Theme.subtleText(scheme))
                     .fixedSize(horizontal: false, vertical: true)
 
-                TextField("输入对话标题", text: $renameText)
-                    .textFieldStyle(PlainTextFieldStyle())
-                    .font(.system(size: 16))
-                    .foregroundColor(Theme.textPrimary(scheme))
+                RenameTextField(text: $renameText, onCommit: saveRenaming)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(Theme.background(scheme))
@@ -252,9 +251,8 @@ struct ConversationListView: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .stroke(Theme.border(scheme), lineWidth: 1)
+                            .allowsHitTesting(false)
                     )
-                    .disableAutocorrection(true)
-                    .autocapitalization(.none)
 
                 HStack(spacing: 10) {
                     Button(action: cancelRenaming) {
@@ -284,11 +282,95 @@ struct ConversationListView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Theme.border(scheme), lineWidth: 1)
+                    .allowsHitTesting(false)
             )
             .shadow(color: Color.black.opacity(scheme == .dark ? 0.45 : 0.18),
                     radius: 24, x: 0, y: 10)
             .padding(.horizontal, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Rename text field
+
+/// UIKit-backed text field so the rename dialog can summon and focus the
+/// keyboard reliably on iOS 14. SwiftUI's TextField inside this dimmed overlay
+/// did not always become first responder when tapped.
+private struct RenameTextField: UIViewRepresentable {
+    @Binding var text: String
+    let onCommit: () -> Void
+
+    func makeUIView(context: Context) -> AutoFocusTextField {
+        let field = AutoFocusTextField()
+        field.delegate = context.coordinator
+        field.placeholder = "输入对话标题"
+        field.font = .systemFont(ofSize: 16)
+        field.textColor = .label
+        field.backgroundColor = .clear
+        field.borderStyle = .none
+        field.returnKeyType = .done
+        field.clearButtonMode = .whileEditing
+        field.autocorrectionType = .no
+        field.autocapitalizationType = .none
+        field.spellCheckingType = .no
+        field.enablesReturnKeyAutomatically = false
+        field.addTarget(context.coordinator,
+                        action: #selector(Coordinator.textChanged(_:)),
+                        for: .editingChanged)
+        return field
+    }
+
+    func updateUIView(_ field: AutoFocusTextField, context: Context) {
+        if field.text != text {
+            field.text = text
+        }
+        context.coordinator.parent = self
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: RenameTextField
+
+        init(_ parent: RenameTextField) {
+            self.parent = parent
+        }
+
+        @objc func textChanged(_ sender: UITextField) {
+            parent.text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.onCommit()
+            textField.resignFirstResponder()
+            return true
+        }
+    }
+}
+
+private final class AutoFocusTextField: UITextField {
+    private var didAutoFocus = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil, !didAutoFocus else { return }
+        didAutoFocus = true
+
+        // Wait until this field is attached to the window before requesting
+        // first responder status; otherwise iOS 14 silently ignores it.
+        DispatchQueue.main.async { [weak self] in
+            _ = self?.becomeFirstResponder()
+        }
+        // If the sheet's presentation transition is still running, the first
+        // request can be dropped by UIKit. Retry once after it settles.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self,
+                  self.window != nil,
+                  !self.isFirstResponder else { return }
+            _ = self.becomeFirstResponder()
+        }
     }
 }
