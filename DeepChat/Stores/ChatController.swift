@@ -442,6 +442,7 @@ final class ChatController: ObservableObject {
     }
 
     private func refreshTitleFromActivePath() {
+        guard !current.isTitleCustom else { return }
         guard let firstUser = current.messages.first(where: { $0.role == .user }) else { return }
         let title = ChatController.makeTitle(firstUser.content)
         if current.title != title {
@@ -491,6 +492,27 @@ final class ChatController: ObservableObject {
         ConversationStore.deleteAll()
     }
 
+    /// Rename a conversation from the sidebar. Works for any saved
+    /// conversation, not just the one currently on screen, and leaves its
+    /// `updatedAt` untouched so the list keeps its existing order.
+    func renameConversation(_ id: UUID, title: String) {
+        guard !isStreaming else { return }
+        let cleaned = ChatController.collapsedText(title)
+        guard !cleaned.isEmpty else { return }
+
+        if current.id == id {
+            current.title = cleaned
+            current.isTitleCustom = true
+            persistCurrent(touch: false)
+            return
+        }
+
+        guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[index].title = cleaned
+        conversations[index].isTitleCustom = true
+        ConversationStore.save(conversations[index])
+    }
+
     private func persistCurrent(touch: Bool = true) {
         if touch {
             current.updatedAt = Date()
@@ -515,8 +537,12 @@ final class ChatController: ObservableObject {
         ConversationStore.save(saved)
     }
 
+    private static func collapsedText(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
     private static func makeTitle(_ text: String) -> String {
-        let collapsed = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let collapsed = collapsedText(text)
         if collapsed.isEmpty { return "新对话" }
         if collapsed.count > 30 {
             return String(collapsed.prefix(30)) + "…"

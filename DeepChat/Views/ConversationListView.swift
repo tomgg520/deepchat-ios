@@ -5,45 +5,55 @@ struct ConversationListView: View {
     @Environment(\.presentationMode) private var presentation
     @Environment(\.colorScheme) private var scheme
 
+    @State private var renameTarget: Conversation?
+    @State private var renameText = ""
+
     var body: some View {
-        NavigationView {
-            ZStack {
-                Theme.background(scheme)
-                    .edgesIgnoringSafeArea(.all)
+        ZStack {
+            NavigationView {
+                ZStack {
+                    Theme.background(scheme)
+                        .edgesIgnoringSafeArea(.all)
 
-                VStack(spacing: 0) {
-                    if store.isStreaming {
-                        streamingNotice
+                    VStack(spacing: 0) {
+                        if store.isStreaming {
+                            streamingNotice
+                        }
+
+                        if store.conversations.isEmpty {
+                            emptyState
+                        } else {
+                            conversationList
+                        }
                     }
-
-                    if store.conversations.isEmpty {
-                        emptyState
-                    } else {
-                        conversationList
+                }
+                .navigationTitle("对话记录")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") {
+                            presentation.wrappedValue.dismiss()
+                        }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button(action: {
+                            store.newConversation()
+                            presentation.wrappedValue.dismiss()
+                        }) {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .disabled(store.isStreaming)
+                        .accessibilityLabel(Text("新建对话"))
                     }
                 }
             }
-            .navigationTitle("对话记录")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") {
-                        presentation.wrappedValue.dismiss()
-                    }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        store.newConversation()
-                        presentation.wrappedValue.dismiss()
-                    }) {
-                        Image(systemName: "square.and.pencil")
-                    }
-                    .disabled(store.isStreaming)
-                    .accessibilityLabel(Text("新建对话"))
-                }
+            .navigationViewStyle(StackNavigationViewStyle())
+
+            if renameTarget != nil {
+                renameOverlay
+                    .zIndex(1)
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
         .accentColor(Theme.accent)
     }
 
@@ -53,7 +63,7 @@ struct ConversationListView: View {
         HStack(spacing: 8) {
             Image(systemName: "hourglass")
                 .font(.system(size: 12, weight: .semibold))
-            Text("正在生成回复，暂时无法切换或删除对话。")
+            Text("正在生成回复，暂时无法切换、重命名或删除对话。")
                 .font(.system(size: 12))
             Spacer(minLength: 0)
         }
@@ -72,6 +82,15 @@ struct ConversationListView: View {
                 .buttonStyle(PlainButtonStyle())
                 .disabled(store.isStreaming)
                 .listRowBackground(Theme.surface(scheme))
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.45)
+                        .onEnded { _ in
+                            beginRenaming(conversation)
+                        }
+                )
+                .accessibilityAction(named: Text("重命名")) {
+                    beginRenaming(conversation)
+                }
             }
             .onDelete(perform: deleteConversations)
         }
@@ -152,7 +171,7 @@ struct ConversationListView: View {
     // MARK: - Actions
 
     private func select(_ conversation: Conversation) {
-        guard !store.isStreaming else { return }
+        guard renameTarget == nil, !store.isStreaming else { return }
         store.switchConversation(conversation.id)
         presentation.wrappedValue.dismiss()
     }
@@ -163,5 +182,113 @@ struct ConversationListView: View {
         for id in ids {
             store.deleteConversation(id)
         }
+    }
+
+    // MARK: - Rename
+
+    private var cleanedRenameText: String {
+        renameText.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
+    private var canSaveRename: Bool {
+        guard let target = renameTarget else { return false }
+        let candidate = cleanedRenameText
+        return !candidate.isEmpty && candidate != target.title
+    }
+
+    private func beginRenaming(_ conversation: Conversation) {
+        guard !store.isStreaming else { return }
+        Haptics.medium()
+        renameText = conversation.title
+        renameTarget = conversation
+    }
+
+    private func cancelRenaming() {
+        renameTarget = nil
+        renameText = ""
+    }
+
+    private func saveRenaming() {
+        guard let target = renameTarget else { return }
+        let candidate = cleanedRenameText
+        guard !candidate.isEmpty, candidate != target.title else { return }
+        store.renameConversation(target.id, title: candidate)
+        Haptics.success()
+        renameTarget = nil
+        renameText = ""
+    }
+
+    private var renameOverlay: some View {
+        ZStack {
+            Color.black
+                .opacity(scheme == .dark ? 0.58 : 0.38)
+                .edgesIgnoringSafeArea(.all)
+                .onTapGesture { cancelRenaming() }
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(Theme.accent)
+                    Text("重命名对话")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(Theme.textPrimary(scheme))
+                    Spacer(minLength: 0)
+                }
+
+                Text("给这段对话起一个更容易辨认的标题。")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(Theme.subtleText(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                TextField("输入对话标题", text: $renameText)
+                    .textFieldStyle(PlainTextFieldStyle())
+                    .font(.system(size: 16))
+                    .foregroundColor(Theme.textPrimary(scheme))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Theme.background(scheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Theme.border(scheme), lineWidth: 1)
+                    )
+                    .disableAutocorrection(true)
+                    .autocapitalization(.none)
+
+                HStack(spacing: 10) {
+                    Button(action: cancelRenaming) {
+                        Text("取消")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(Theme.textPrimary(scheme))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Theme.surfaceAlt(scheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(PressableStyle())
+
+                    Button(action: saveRenaming) {
+                        Text("保存")
+                    }
+                    .buttonStyle(PrimaryButtonStyle(enabled: canSaveRename))
+                    .disabled(!canSaveRename)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 340)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Theme.surface(scheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Theme.border(scheme), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(scheme == .dark ? 0.45 : 0.18),
+                    radius: 24, x: 0, y: 10)
+            .padding(.horizontal, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

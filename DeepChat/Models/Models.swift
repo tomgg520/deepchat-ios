@@ -288,6 +288,9 @@ struct MessageNode: Codable, Equatable, Identifiable {
 struct Conversation: Identifiable, Codable, Equatable {
     var id: UUID
     var title: String
+    /// True after the user renames this conversation manually. Automatic
+    /// titles must not overwrite a title the user chose.
+    var isTitleCustom: Bool
     var createdAt: Date
     var updatedAt: Date
     var nodes: [MessageNode]
@@ -296,11 +299,13 @@ struct Conversation: Identifiable, Codable, Equatable {
 
     init(id: UUID = UUID(),
          title: String = "新对话",
+         isTitleCustom: Bool = false,
          createdAt: Date = Date(),
          updatedAt: Date = Date(),
          messages: [ChatMessage] = []) {
         self.id = id
         self.title = title
+        self.isTitleCustom = isTitleCustom
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.nodes = Conversation.makeLinearNodes(from: messages)
@@ -315,6 +320,7 @@ struct Conversation: Identifiable, Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case id
         case title
+        case isTitleCustom
         case createdAt
         case updatedAt
         case nodes
@@ -327,6 +333,7 @@ struct Conversation: Identifiable, Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? "新对话"
+        isTitleCustom = try container.decodeIfPresent(Bool.self, forKey: .isTitleCustom) ?? false
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
 
@@ -356,6 +363,7 @@ struct Conversation: Identifiable, Codable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(title, forKey: .title)
+        try container.encode(isTitleCustom, forKey: .isTitleCustom)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(nodes, forKey: .nodes)
